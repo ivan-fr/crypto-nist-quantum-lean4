@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use these formally verified quantum circuits, low-AD masking circuits, or Lean 4 proofs, please cite this work."
+title: "Formally Verified Quantum and Low-AND-Depth Circuits for NIST SP 800-232 ASCON, NIST FIPS 202 Keccak, and SKINNY in Pure-Kernel Lean 4"
+version: "1.0.0"
+type: software
+authors:
+  - family-names: "Bešević"
+    given-names: "Ivan"
+    affiliation: "Independent Researcher"
+    orcid: "https://orcid.org/0009-0004-4124-1465"
+    email: "b.ivan.fr@gmail.com"
+license: MIT
+date-released: "2026-12-17"
+keywords:
+  - ASCON
+  - NIST SP 800-232
+  - Keccak
+  - SHA-3
+  - NIST FIPS 202
+  - SKINNY-128
+  - SKINNY-64
+  - quantum circuits
+  - in-place CNOT synthesis
+  - Gidney AND gate
+  - T-depth
+  - Boolean masking
+  - Lean 4
+  - formal verification
+  - algebraic degree lower bounds

@@ -1,0 +1,115 @@
+{
+  "name": "keccak_chi5_inplace_w5_nct",
+  "primitive": "keccak_chi5",
+  "n_bits": 5,
+  "model": "unitary_nct",
+  "mapping": "inplace_identity",
+  "width": 5,
+  "out_perm": null,
+  "metrics": {
+    "width": 5,
+    "t_count": 0,
+    "t_depth": 0,
+    "toffoli_count": 7,
+    "toffoli_depth": 7,
+    "and_count": 0,
+    "and_dg_count": 0,
+    "cnot_count": 0,
+    "x_count": 12,
+    "measure_count": 0,
+    "full_depth": 11,
+    "td_times_w": 35
+  },
+  "gates": [
+    [
+      "X",
+      1
+    ],
+    [
+      "X",
+      3
+    ],
+    [
+      "TOFFOLI",
+      1,
+      2,
+      0
+    ],
+    [
+      "TOFFOLI",
+      3,
+      4,
+      2
+    ],
+    [
+      "X",
+      0
+    ],
+    [
+      "X",
+      1
+    ],
+    [
+      "TOFFOLI",
+      0,
+      1,
+      4
+    ],
+    [
+      "X",
+      2
+    ],
+    [
+      "X",
+      3
+    ],
+    [
+      "TOFFOLI",
+      2,
+      3,
+      1
+    ],
+    [
+      "X",
+      1
+    ],
+    [
+      "X",
+      2
+    ],
+    [
+      "TOFFOLI",
+      1,
+      2,
+      0
+    ],
+    [
+      "X",
+      0
+    ],
+    [
+      "X",
+      4
+    ],
+    [
+      "TOFFOLI",
+      0,
+      4,
+      3
+    ],
+    [
+      "X",
+      4
+    ],
+    [
+      "TOFFOLI",
+      1,
+      2,
+      0
+    ],
+    [
+      "X",
+      1
+    ]
+  ]
+}

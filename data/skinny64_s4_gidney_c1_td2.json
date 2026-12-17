@@ -1,0 +1,149 @@
+{
+  "name": "skinny64_s4_gidney_c1_td2",
+  "primitive": "skinny64_s4",
+  "n_bits": 4,
+  "model": "gidney_and",
+  "mapping": "C1_out_of_place",
+  "width": 11,
+  "out_perm": null,
+  "metrics": {
+    "width": 11,
+    "t_count": 16,
+    "t_depth": 2,
+    "toffoli_count": 0,
+    "toffoli_depth": 0,
+    "and_count": 4,
+    "and_dg_count": 0,
+    "cnot_count": 48,
+    "x_count": 14,
+    "measure_count": 0,
+    "full_depth": 30,
+    "td_times_w": 22
+  },
+  "gates": [
+    [
+      "CNOT",
+      2,
+      8
+    ],
+    [
+      "X",
+      8
+    ],
+    [
+      "X",
+      3
+    ],
+    [
+      "X",
+      2
+    ],
+    [
+      "X",
+      1
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      3,
+      2,
+      7,
+      9
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      8,
+      1,
+      6,
+      10
+    ],
+    [
+      "X",
+      3
+    ],
+    [
+      "X",
+      2
+    ],
+    [
+      "X",
+      8
+    ],
+    [
+      "CNOT",
+      2,
+      8
+    ],
+    [
+      "CNOT",
+      0,
+      7
+    ],
+    [
+      "CNOT",
+      3,
+      6
+    ],
+    [
+      "CNOT",
+      7,
+      8
+    ],
+    [
+      "X",
+      8
+    ],
+    [
+      "X",
+      7
+    ],
+    [
+      "X",
+      6
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      1,
+      8,
+      5,
+      9
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      7,
+      6,
+      4,
+      10
+    ],
+    [
+      "X",
+      1
+    ],
+    [
+      "X",
+      6
+    ],
+    [
+      "X",
+      7
+    ],
+    [
+      "X",
+      8
+    ],
+    [
+      "CNOT",
+      7,
+      8
+    ],
+    [
+      "CNOT",
+      2,
+      5
+    ],
+    [
+      "CNOT",
+      1,
+      4
+    ]
+  ]
+}

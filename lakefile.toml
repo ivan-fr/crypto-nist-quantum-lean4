@@ -1,0 +1,6 @@
+name = "NistQuantum"
+version = "1.0.0"
+defaultTargets = ["NistQuantum"]
+
+[[lean_lib]]
+name = "NistQuantum"

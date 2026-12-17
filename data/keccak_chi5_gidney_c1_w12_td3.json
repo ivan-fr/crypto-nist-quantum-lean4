@@ -1,0 +1,125 @@
+{
+  "name": "keccak_chi5_gidney_c1_w12_td3",
+  "primitive": "keccak_chi5",
+  "n_bits": 5,
+  "model": "gidney_and",
+  "mapping": "C1_out_of_place",
+  "width": 12,
+  "out_perm": null,
+  "metrics": {
+    "width": 12,
+    "t_count": 20,
+    "t_depth": 3,
+    "toffoli_count": 0,
+    "toffoli_depth": 0,
+    "and_count": 5,
+    "and_dg_count": 0,
+    "cnot_count": 55,
+    "x_count": 10,
+    "measure_count": 0,
+    "full_depth": 37,
+    "td_times_w": 36
+  },
+  "gates": [
+    [
+      "X",
+      1
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      1,
+      2,
+      5,
+      10
+    ],
+    [
+      "X",
+      1
+    ],
+    [
+      "X",
+      4
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      4,
+      0,
+      8,
+      11
+    ],
+    [
+      "X",
+      4
+    ],
+    [
+      "X",
+      2
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      2,
+      3,
+      6,
+      10
+    ],
+    [
+      "X",
+      2
+    ],
+    [
+      "X",
+      0
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      0,
+      1,
+      9,
+      11
+    ],
+    [
+      "X",
+      0
+    ],
+    [
+      "X",
+      3
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      3,
+      4,
+      7,
+      10
+    ],
+    [
+      "X",
+      3
+    ],
+    [
+      "CNOT",
+      0,
+      5
+    ],
+    [
+      "CNOT",
+      1,
+      6
+    ],
+    [
+      "CNOT",
+      2,
+      7
+    ],
+    [
+      "CNOT",
+      3,
+      8
+    ],
+    [
+      "CNOT",
+      4,
+      9
+    ]
+  ]
+}

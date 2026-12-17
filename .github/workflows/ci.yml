@@ -1,0 +1,130 @@
+name: Verify NIST SP 800-232 ASCON, FIPS 202 Keccak & SKINNY Quantum Circuits (v1.0.0)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python:
+    name: Verifier 1 (Python 3 stdlib <- data/*.json + SHA-256 + 3-way sync + Z[omega][1/2])
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Python verifier, SHA-256 checks, 3-way sync (.json/.lean/.qasm) & sparse Z[omega][1/2] tests
+        run: python3 python/verify_nist_quantum.py
+
+  c99:
+    name: Verifier 2 (Strict C99 <- executable qasm/*.qasm + dynamic Z[omega][1/2], -Wall -Wextra -Werror)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile strict C99 and verify all 16 OpenQASM 2.0 circuits directly
+        run: |
+          gcc -std=c99 -O2 -Wall -Wextra -Werror -o c99/verify_nist_quantum c99/verify_nist_quantum.c
+          ./c99/verify_nist_quantum
+
+  julia:
+    name: Verifier 3 (Pure Julia stdlib <- NistQuantum/Records/*.lean & ClassicalMasking.lean, zero JSON)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.11"
+      - name: Run decoupled pure-stdlib Julia verifier directly on Lean record files
+        run: julia --startup-file=no julia/verify_nist_quantum.jl
+
+  lean:
+    name: Pure-Kernel Lean 4.37.0 Proof & 100-Theorem Axiom Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4.37.0
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Build pure-kernel Lean 4.37.0 proof library
+        run: lake build
+      - name: Verify #print axioms (100 audited theorems, strictly standard Lean axioms)
+        run: |
+          lake env lean NistQuantum/Audit.lean | tee /tmp/axioms.txt
+          python3 - <<'PYEOF'
+          import pathlib, re, sys
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          out = pathlib.Path("/tmp/axioms.txt").read_text(encoding="utf-8")
+          entries = re.findall(
+              r"'([^']+)'\s+(?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",
+              out,
+              flags=re.S,
+          )
+          assert len(entries) == 100, f"Expected 100 audited theorems, got {len(entries)}"
+          for name, raw in entries:
+              axs = {a.strip() for a in raw.split(",") if a.strip()}
+              if not axs.issubset(allowed):
+                  print(f"ERROR: Non-standard axiom in {name}: {axs - allowed}")
+                  sys.exit(1)
+          print(f"[PASS] All {len(entries)}/100 audited theorems depend strictly on standard Lean 4.37.0 axioms.")
+          PYEOF
+      - name: Nested-comment-aware forbidden-token scan
+        run: |
+          python3 - <<'EOF'
+          import pathlib, re, sys
+          FORBIDDEN = re.compile(r"\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|maxHeartbeats|maxRecDepth)\b")
+          def strip_comments(src: str) -> str:
+              out, i, n, depth = [], 0, len(src), 0
+              while i < n:
+                  if depth == 0 and src[i:i+2] == "--":
+                      j = src.find("\n", i)
+                      i = n if j == -1 else j
+                  elif src[i:i+2] == "/-":
+                      depth += 1
+                      i += 2
+                  elif depth > 0 and src[i:i+2] == "-/":
+                      depth -= 1
+                      i += 2
+                  elif depth == 0:
+                      out.append(src[i])
+                      i += 1
+                  else:
+                      i += 1
+              return "".join(out)
+          bad = []
+          for p in sorted(pathlib.Path(".").rglob("*.lean")):
+              if ".lake" in p.parts:
+                  continue
+              clean = strip_comments(p.read_text(encoding="utf-8"))
+              for m in FORBIDDEN.finditer(clean):
+                  bad.append((str(p), m.group(0)))
+          if bad:
+              print("FORBIDDEN TOKENS FOUND:", bad)
+              sys.exit(1)
+          print("[PASS] Zero forbidden Lean tokens outside comments.")
+          EOF
+
+  paper:
+    name: Compile AMS LaTeX Paper (pdflatex)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install TeX Live + lmodern
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-latex-base \
+            texlive-latex-recommended \
+            texlive-latex-extra \
+            texlive-fonts-recommended \
+            texlive-science \
+            lmodern
+      - name: Compile paper/NIST_Quantum_Sbox_Lean4.tex (2 passes)
+        working-directory: paper
+        run: |
+          pdflatex -interaction=nonstopmode -halt-on-error NIST_Quantum_Sbox_Lean4.tex
+          pdflatex -interaction=nonstopmode -halt-on-error NIST_Quantum_Sbox_Lean4.tex
+          test -f NIST_Quantum_Sbox_Lean4.pdf

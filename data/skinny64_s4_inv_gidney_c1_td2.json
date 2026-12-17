@@ -1,0 +1,181 @@
+{
+  "name": "skinny64_s4_inv_gidney_c1_td2",
+  "primitive": "skinny64_s4_inv",
+  "n_bits": 4,
+  "model": "gidney_and",
+  "mapping": "C1_out_of_place",
+  "width": 12,
+  "out_perm": null,
+  "metrics": {
+    "width": 12,
+    "t_count": 16,
+    "t_depth": 2,
+    "toffoli_count": 0,
+    "toffoli_depth": 0,
+    "and_count": 4,
+    "and_dg_count": 0,
+    "cnot_count": 56,
+    "x_count": 12,
+    "measure_count": 0,
+    "full_depth": 30,
+    "td_times_w": 24
+  },
+  "gates": [
+    [
+      "CNOT",
+      0,
+      8
+    ],
+    [
+      "CNOT",
+      2,
+      8
+    ],
+    [
+      "CNOT",
+      3,
+      9
+    ],
+    [
+      "X",
+      9
+    ],
+    [
+      "X",
+      3
+    ],
+    [
+      "X",
+      2
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      3,
+      2,
+      5,
+      10
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      8,
+      9,
+      6,
+      11
+    ],
+    [
+      "X",
+      3
+    ],
+    [
+      "X",
+      2
+    ],
+    [
+      "X",
+      9
+    ],
+    [
+      "CNOT",
+      3,
+      9
+    ],
+    [
+      "CNOT",
+      2,
+      8
+    ],
+    [
+      "CNOT",
+      0,
+      8
+    ],
+    [
+      "CNOT",
+      0,
+      5
+    ],
+    [
+      "CNOT",
+      1,
+      6
+    ],
+    [
+      "CNOT",
+      2,
+      8
+    ],
+    [
+      "CNOT",
+      5,
+      8
+    ],
+    [
+      "CNOT",
+      6,
+      9
+    ],
+    [
+      "X",
+      9
+    ],
+    [
+      "X",
+      6
+    ],
+    [
+      "X",
+      5
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      6,
+      5,
+      7,
+      10
+    ],
+    [
+      "GIDNEY_AND_TD1",
+      8,
+      9,
+      4,
+      11
+    ],
+    [
+      "X",
+      6
+    ],
+    [
+      "X",
+      5
+    ],
+    [
+      "X",
+      9
+    ],
+    [
+      "CNOT",
+      6,
+      9
+    ],
+    [
+      "CNOT",
+      5,
+      8
+    ],
+    [
+      "CNOT",
+      2,
+      8
+    ],
+    [
+      "CNOT",
+      2,
+      7
+    ],
+    [
+      "CNOT",
+      3,
+      4
+    ]
+  ]
+}
