@@ -3,13 +3,14 @@
 
 Zero-Mathlib, pure-kernel algebraic specifications (with machine-checked lookup-table
 equivalences, bijectivity/inverse proofs, official test vectors, and cryptographic invariants)
-for three international symmetric standards:
+for three prominent symmetric cryptographic designs:
 1. **NIST SP 800-232 — ASCON**: 5-bit S-box `asconSboxAlg`, exact inverse `asconSboxInv`,
    differential uniformity `δ = 8`, nonlinearity `NL = 8`, affine equivalence to Keccak `χ₅`,
    and the five 64-bit circulant linear diffusion layers `asconSigma0..asconSigma4`.
 2. **NIST FIPS 202 — SHA-3 / Keccak**: 5-bit nonlinear map `keccakChi5Alg` and exact inverse
    `keccakChi5Inv`.
-3. **CRYPTO 2016 / ISO — SKINNY-128 & SKINNY-64**: 8-bit `skinny128S8Alg` / `skinny128S8Inv`
+3. **Beierle et al. (CRYPTO 2016) — SKINNY-128 & SKINNY-64** (lightweight tweakable block cipher
+   family, core primitive of NIST LWC finalist Romulus): 8-bit `skinny128S8Alg` / `skinny128S8Inv`
    and 4-bit `skinny64S4Alg` / `skinny64S4Inv`, derived directly from their iterated NOR+permutation
    round definitions and checked against official CRYPTO 2016 Table 15 test vectors.
 -/
@@ -358,7 +359,7 @@ def asconSigma2 (x : BitVec 64) : BitVec 64 := asconSigma 1 6 x
 def asconSigma3 (x : BitVec 64) : BitVec 64 := asconSigma 10 17 x
 def asconSigma4 (x : BitVec 64) : BitVec 64 := asconSigma 7 41 x
 
-/-! ### 3. CRYPTO 2016 / ISO — SKINNY-128 (`S₈`, `S₈⁻¹`) and SKINNY-64 (`S₄`, `S₄⁻¹`) -/
+/-! ### 3. Beierle et al. (CRYPTO 2016) — SKINNY-128 (`S₈`, `S₈⁻¹`) and SKINNY-64 (`S₄`, `S₄⁻¹`) -/
 
 private structure Bits8 where
   b0 : Bool

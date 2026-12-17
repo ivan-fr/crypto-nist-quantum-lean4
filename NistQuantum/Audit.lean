@@ -1,6 +1,6 @@
 import NistQuantum.Main
 
-/-! # Strict Pure-Kernel Axiom Audit (`#print axioms` on all 100 flagship theorems) -/
+/-! # Strict Pure-Kernel Axiom Audit (`#print axioms` on all 113 flagship theorems) -/
 
 #print axioms NistQuantum.keccakChi5_inv_left
 #print axioms NistQuantum.keccakChi5_inv_right
@@ -102,3 +102,16 @@ import NistQuantum.Main
 #print axioms NistQuantum.skinny64S4InvGidneyC1TD2_correct
 #print axioms NistQuantum.skinny64S4InvGidneyC1TD2_metrics
 #print axioms NistQuantum.skinny64S4InvGidneyC1TD2_quantum_superposition_exact
+#print axioms NistQuantum.keccakChi5InplaceW5Nct_dynamic_depth
+#print axioms NistQuantum.asconSInplaceW5Nct_dynamic_depth
+#print axioms NistQuantum.keccakChi5GidneyC1TD1_dynamic_depth
+#print axioms NistQuantum.keccakChi5GidneyC1W12TD3_dynamic_depth
+#print axioms NistQuantum.asconSGidneyC1TD1_dynamic_depth
+#print axioms NistQuantum.asconSGidneyC1W12TD3_dynamic_depth
+#print axioms NistQuantum.keccakChi5InvGidneyC1TD2_8And_dynamic_depth
+#print axioms NistQuantum.asconSInvGidneyC1TD2_8And_dynamic_depth
+#print axioms NistQuantum.skinny128S8InplaceW8Nct_dynamic_depth
+#print axioms NistQuantum.skinny128S8InplaceW12GidneyTD4_dynamic_depth
+#print axioms NistQuantum.skinny128S8GidneyC1TD3_10And_dynamic_depth
+#print axioms NistQuantum.skinny64S4GidneyC1TD2_dynamic_depth
+#print axioms NistQuantum.skinny64S4InvGidneyC1TD2_dynamic_depth

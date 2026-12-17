@@ -312,7 +312,7 @@ static void init_standards(void) {
     }
 }
 
-/* --- Direct OpenQASM 2.0 Parser & Verifier --- */
+/* --- Strict OpenQASM 2.0 Parser & Verifier --- */
 
 typedef enum { G_X, G_CX, G_CCX, G_AND_TD1, G_AND_DG } HLOp;
 typedef struct { HLOp op; int a, b, c, d; } HLGate;
@@ -324,12 +324,79 @@ static char *trim(char *s) {
     return s;
 }
 
-static int parse_qidx(const char *tok, int width) {
-    const char *lb = strchr(tok, '[');
-    const char *rb = strchr(tok, ']');
-    if (!lb || !rb || rb <= lb + 1) return -1;
-    int v = atoi(lb + 1);
-    return (v >= 0 && v < width) ? v : -1;
+static int is_ident_start(char c) {
+    return isalpha((unsigned char)c) || c == '_';
+}
+
+static int is_ident_char(char c) {
+    return isalnum((unsigned char)c) || c == '_';
+}
+
+/* Parse strict unsigned integer (digits only, no sign, no trailing junk) */
+static int parse_strict_uint(const char *s, int *out_val) {
+    if (!s || !isdigit((unsigned char)*s)) return 0;
+    long val = 0;
+    const char *p = s;
+    while (*p) {
+        if (!isdigit((unsigned char)*p)) return 0;
+        val = val * 10 + (*p - '0');
+        if (val > 1000000) return 0;
+        p++;
+    }
+    *out_val = (int)val;
+    return 1;
+}
+
+/* Parse strict register reference: <ident>[<uint>] with optional spaces around brackets, no trailing junk */
+static int parse_reg_ref(const char *tok, char out_name[32], int *out_idx) {
+    char buf[128];
+    if (!tok || strlen(tok) >= sizeof(buf)) return 0;
+    strcpy(buf, tok);
+    char *s = trim(buf);
+    if (!is_ident_start(*s)) return 0;
+    char *p = s;
+    int nlen = 0;
+    while (is_ident_char(*p)) {
+        if (nlen >= 31) return 0;
+        out_name[nlen++] = *p++;
+    }
+    out_name[nlen] = '\0';
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p != '[') return 0;
+    p++;
+    while (*p && isspace((unsigned char)*p)) p++;
+    char *num_start = p;
+    while (*p && isdigit((unsigned char)*p)) p++;
+    if (p == num_start) return 0;
+    char num_buf[32];
+    size_t num_len = (size_t)(p - num_start);
+    if (num_len >= sizeof(num_buf)) return 0;
+    memcpy(num_buf, num_start, num_len);
+    num_buf[num_len] = '\0';
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p != ']') return 0;
+    p++;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p != '\0') return 0;
+    return parse_strict_uint(num_buf, out_idx);
+}
+
+static int parse_qidx_strict(const char *tok, const char *qname, int width) {
+    char rname[32];
+    int idx = -1;
+    if (!parse_reg_ref(tok, rname, &idx)) return -1;
+    if (strcmp(rname, qname) != 0) return -1;
+    if (idx < 0 || idx >= width) return -1;
+    return idx;
+}
+
+static int parse_cidx_strict(const char *tok, const char *cname, int csize) {
+    char rname[32];
+    int idx = -1;
+    if (!parse_reg_ref(tok, rname, &idx)) return -1;
+    if (strcmp(rname, cname) != 0) return -1;
+    if (idx < 0 || idx >= csize) return -1;
+    return idx;
 }
 
 static int parse_param_idx(const char *tok, char params[4][16], int n_params) {
@@ -341,8 +408,8 @@ static int parse_param_idx(const char *tok, char params[4][16], int n_params) {
 
 static int parse_prim_stmt(const char *stmt, char params[4][16], int n_params, PrimOp *out) {
     char buf[128];
-    strncpy(buf, stmt, sizeof(buf) - 1);
-    buf[sizeof(buf) - 1] = '\0';
+    if (strlen(stmt) >= sizeof(buf)) return -1;
+    strcpy(buf, stmt);
     char *s = trim(buf);
     if (!*s) return 0;
     char *sp = s;
@@ -365,11 +432,11 @@ static int parse_prim_stmt(const char *stmt, char params[4][16], int n_params, P
 
     char *comma = strchr(args, ',');
     if (out->kind == P_CX || out->kind == P_CZ) {
-        if (!comma) return -1;
+        if (!comma || strchr(comma + 1, ',') != NULL) return -1;
         *comma = '\0';
         out->q0 = parse_param_idx(trim(args), params, n_params);
         out->q1 = parse_param_idx(trim(comma + 1), params, n_params);
-        return (out->q0 >= 0 && out->q1 >= 0) ? 1 : -1;
+        return (out->q0 >= 0 && out->q1 >= 0 && out->q0 != out->q1) ? 1 : -1;
     } else {
         if (comma) return -1;
         out->q0 = parse_param_idx(trim(args), params, n_params);
@@ -377,8 +444,67 @@ static int parse_prim_stmt(const char *stmt, char params[4][16], int n_params, P
     }
 }
 
+/* Strip a mandatory trailing semicolon (rejecting missing ';' or trailing junk after ';') */
+static int strip_mandatory_semicolon(char *s) {
+    char *semi = strchr(s, ';');
+    if (!semi) return 0;
+    char *after = trim(semi + 1);
+    if (*after != '\0') return 0;
+    *semi = '\0';
+    return 1;
+}
+
+/* Parse strict `if (<cname> == <val>) <rest>` */
+static int parse_if_stmt(const char *stmt, const char *exp_cname, int csize, int *out_val, const char **out_rest) {
+    const char *p = stmt;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (strncmp(p, "if", 2) != 0) return 0;
+    p += 2;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p != '(') return 0;
+    p++;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (!is_ident_start(*p)) return 0;
+    char cname[32];
+    int nlen = 0;
+    while (is_ident_char(*p)) {
+        if (nlen >= 31) return 0;
+        cname[nlen++] = *p++;
+    }
+    cname[nlen] = '\0';
+    if (strcmp(cname, exp_cname) != 0) return 0;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (p[0] != '=' || p[1] != '=') return 0;
+    p += 2;
+    while (*p && isspace((unsigned char)*p)) p++;
+    const char *vstart = p;
+    while (*p && isdigit((unsigned char)*p)) p++;
+    if (p == vstart) return 0;
+    char vbuf[32];
+    size_t vlen = (size_t)(p - vstart);
+    if (vlen >= sizeof(vbuf)) return 0;
+    memcpy(vbuf, vstart, vlen);
+    vbuf[vlen] = '\0';
+    int val = -1;
+    if (!parse_strict_uint(vbuf, &val)) return 0;
+    if (csize <= 0 || csize >= 30 || val < 0 || val >= (1 << csize)) return 0;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p != ')') return 0;
+    p++;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p == '\0') return 0;
+    *out_val = val;
+    *out_rest = p;
+    return 1;
+}
+
 typedef struct {
     int width;
+    int has_qreg;
+    char qname[32];
+    int has_creg;
+    int csize;
+    char cname[32];
     int has_creg_m1;
     int has_gidney_def;
     int gidney_body_ok;
@@ -427,28 +553,40 @@ static int parse_qasm_file(const char *path, ParsedQasm *pq) {
         }
         char *s = trim(line);
         if (!*s) continue;
-        if (strncmp(s, "gate ", 5) == 0) {
+        if (strncmp(s, "gate ", 5) == 0 || strncmp(s, "gate\t", 5) == 0) {
             if (strstr(s, "gidney_and_dg") != NULL) {
                 fprintf(stderr, "TAMPER: forbidden stub gate gidney_and_dg in %s\n", path);
                 fclose(fp); return 0;
             }
             char *lb = strchr(s, '{');
             char *rb = strchr(s, '}');
-            if (!lb || !rb || rb <= lb) { fclose(fp); return 0; }
+            if (!lb || !rb || rb <= lb || *trim(rb + 1) != '\0') {
+                fprintf(stderr, "ERROR: malformed gate block in %s\n", path);
+                fclose(fp); return 0;
+            }
             *lb = '\0'; *rb = '\0';
             char *hdr = trim(s + 5);
             char *sp = hdr;
             while (*sp && !isspace((unsigned char)*sp)) sp++;
             if (!*sp) { fclose(fp); return 0; }
             *sp++ = '\0';
-            if (strcmp(hdr, "gidney_and_td1") != 0) { fclose(fp); return 0; }
+            if (strcmp(hdr, "gidney_and_td1") != 0) {
+                fprintf(stderr, "ERROR: unexpected custom gate '%s' in %s\n", hdr, path);
+                fclose(fp); return 0;
+            }
+            if (pq->has_gidney_def) {
+                fprintf(stderr, "ERROR: duplicate gate gidney_and_td1 in %s\n", path);
+                fclose(fp); return 0;
+            }
             char params[4][16];
             int np = 0;
             char *ptok = strtok(sp, ",");
-            while (ptok && np < 4) {
-                strncpy(params[np], trim(ptok), 15);
-                params[np][15] = '\0';
-                np++;
+            while (ptok) {
+                char *pt = trim(ptok);
+                if (np >= 4 || !is_ident_start(*pt) || strlen(pt) >= 16) { fclose(fp); return 0; }
+                for (const char *q = pt; *q; q++) if (!is_ident_char(*q)) { fclose(fp); return 0; }
+                for (int j = 0; j < np; j++) if (strcmp(params[j], pt) == 0) { fclose(fp); return 0; }
+                strcpy(params[np++], pt);
                 ptok = strtok(NULL, ",");
             }
             if (np != 4) { fclose(fp); return 0; }
@@ -474,99 +612,181 @@ static int parse_qasm_file(const char *path, ParsedQasm *pq) {
             pq->gidney_body_ok = 1;
             continue;
         }
-        if (strncmp(s, "OPENQASM", 8) == 0 || strncmp(s, "include ", 8) == 0) continue;
-        if (strncmp(s, "qreg ", 5) == 0) {
-            char *lb = strchr(s, '[');
-            if (!lb) { fclose(fp); return 0; }
-            pq->width = atoi(lb + 1);
-            if (pq->width <= 0 || pq->width > MAX_WIDTH) { fclose(fp); return 0; }
+        if (!strip_mandatory_semicolon(s)) {
+            fprintf(stderr, "ERROR: missing ';' or trailing tokens in '%s' (%s)\n", s, path);
+            fclose(fp); return 0;
+        }
+        s = trim(s);
+        if (strcmp(s, "OPENQASM 2.0") == 0) continue;
+        if (strncmp(s, "include ", 8) == 0) {
+            char *inc = trim(s + 8);
+            if (strcmp(inc, "\"qelib1.inc\"") != 0) {
+                fprintf(stderr, "ERROR: unexpected include '%s' in %s\n", inc, path);
+                fclose(fp); return 0;
+            }
             continue;
         }
-        if (strncmp(s, "creg ", 5) == 0) {
-            if (strstr(s, "m[1]") != NULL) pq->has_creg_m1 = 1;
+        if (strncmp(s, "qreg ", 5) == 0 || strncmp(s, "qreg\t", 5) == 0) {
+            if (pq->has_qreg) {
+                fprintf(stderr, "ERROR: duplicate qreg declaration in %s\n", path);
+                fclose(fp); return 0;
+            }
+            if (!parse_reg_ref(s + 5, pq->qname, &pq->width) || pq->width <= 0 || pq->width > MAX_WIDTH) {
+                fprintf(stderr, "ERROR: invalid qreg declaration '%s' in %s\n", s, path);
+                fclose(fp); return 0;
+            }
+            pq->has_qreg = 1;
             continue;
         }
-        if (n_stmts >= MAX_GATES * 2) { fclose(fp); return 0; }
-        strncpy(stmts[n_stmts], s, 255);
-        stmts[n_stmts][255] = '\0';
-        n_stmts++;
+        if (strncmp(s, "creg ", 5) == 0 || strncmp(s, "creg\t", 5) == 0) {
+            if (pq->has_creg) {
+                fprintf(stderr, "ERROR: duplicate creg declaration in %s\n", path);
+                fclose(fp); return 0;
+            }
+            if (!parse_reg_ref(s + 5, pq->cname, &pq->csize) || pq->csize <= 0 || pq->csize > 16) {
+                fprintf(stderr, "ERROR: invalid creg declaration '%s' in %s\n", s, path);
+                fclose(fp); return 0;
+            }
+            pq->has_creg = 1;
+            if (strcmp(pq->cname, "m") == 0 && pq->csize == 1) pq->has_creg_m1 = 1;
+            continue;
+        }
+        if (n_stmts >= MAX_GATES * 2 || strlen(s) >= 255) { fclose(fp); return 0; }
+        strcpy(stmts[n_stmts++], s);
     }
     fclose(fp);
+
+    if (!pq->has_qreg) {
+        fprintf(stderr, "ERROR: missing qreg declaration in %s\n", path);
+        return 0;
+    }
 
     int uses_gidney = 0;
     for (int i = 0; i < n_stmts; ) {
         char *s = stmts[i];
-        if (strncmp(s, "h ", 2) == 0) {
-            if (i + 3 >= n_stmts) return 0;
-            int qt = parse_qidx(s + 2, pq->width);
-            int qm = parse_qidx(stmts[i + 1], pq->width);
-            char *xarg = strstr(stmts[i + 2], "x ");
-            char *czarg = strstr(stmts[i + 3], "cz ");
-            if (qt < 0 || qm != qt || !xarg || !czarg || strstr(stmts[i + 1], "measure ") == NULL ||
-                strstr(stmts[i + 2], "if (m == 1)") == NULL || strstr(stmts[i + 3], "if (m == 1)") == NULL) {
-                fprintf(stderr, "ERROR: malformed measurement block in %s\n", path);
+        if (strncmp(s, "h ", 2) == 0 || strncmp(s, "h\t", 2) == 0) {
+            if (i + 3 >= n_stmts || !pq->has_creg) {
+                fprintf(stderr, "ERROR: incomplete measurement block or missing creg in %s\n", path);
                 return 0;
             }
-            int qx = parse_qidx(xarg + 2, pq->width);
-            char *comma = strchr(czarg + 3, ',');
-            if (qx != qt || !comma) return 0;
+            int qt = parse_qidx_strict(s + 2, pq->qname, pq->width);
+            if (qt < 0) {
+                fprintf(stderr, "ERROR: invalid h target '%s' in %s\n", s, path);
+                return 0;
+            }
+            /* Strictly parse: measure <qname>[<qm>] -> <cname>[<cidx>] */
+            char *ms = stmts[i + 1];
+            if (strncmp(ms, "measure ", 8) != 0 && strncmp(ms, "measure\t", 8) != 0) {
+                fprintf(stderr, "ERROR: expected measure statement, got '%s' in %s\n", ms, path);
+                return 0;
+            }
+            char *arrow = strstr(ms + 8, "->");
+            if (!arrow || strstr(arrow + 2, "->") != NULL) {
+                fprintf(stderr, "ERROR: malformed measure statement '%s' in %s\n", ms, path);
+                return 0;
+            }
+            char q_lhs[64];
+            size_t lhs_len = (size_t)(arrow - (ms + 8));
+            if (lhs_len >= sizeof(q_lhs)) return 0;
+            memcpy(q_lhs, ms + 8, lhs_len); q_lhs[lhs_len] = '\0';
+            int qm = parse_qidx_strict(q_lhs, pq->qname, pq->width);
+            int cidx = parse_cidx_strict(arrow + 2, pq->cname, pq->csize);
+            if (qm != qt || cidx < 0 || cidx != 0) {
+                fprintf(stderr, "ERROR: invalid measure qubit/creg index in '%s' (%s, creg %s[%d])\n",
+                        ms, path, pq->cname, pq->csize);
+                return 0;
+            }
+
+            /* Strictly parse: if (<cname> == 1) x <qname>[<qx>] */
+            int val_x = -1, val_cz = -1;
+            const char *rest_x = NULL, *rest_cz = NULL;
+            if (!parse_if_stmt(stmts[i + 2], pq->cname, pq->csize, &val_x, &rest_x) || val_x != 1 ||
+                (strncmp(rest_x, "x ", 2) != 0 && strncmp(rest_x, "x\t", 2) != 0)) {
+                fprintf(stderr, "ERROR: invalid conditional X '%s' in %s\n", stmts[i + 2], path);
+                return 0;
+            }
+            int qx = parse_qidx_strict(rest_x + 2, pq->qname, pq->width);
+            if (qx != qt) {
+                fprintf(stderr, "ERROR: conditional X qubit mismatch in '%s' (%s)\n", stmts[i + 2], path);
+                return 0;
+            }
+
+            /* Strictly parse: if (<cname> == 1) cz <qname>[<qa>],<qname>[<qb>] */
+            if (!parse_if_stmt(stmts[i + 3], pq->cname, pq->csize, &val_cz, &rest_cz) || val_cz != 1 ||
+                (strncmp(rest_cz, "cz ", 3) != 0 && strncmp(rest_cz, "cz\t", 3) != 0)) {
+                fprintf(stderr, "ERROR: invalid conditional CZ '%s' in %s\n", stmts[i + 3], path);
+                return 0;
+            }
+            const char *cz_args = rest_cz + 3;
+            const char *comma = strchr(cz_args, ',');
+            if (!comma || strchr(comma + 1, ',') != NULL) {
+                fprintf(stderr, "ERROR: malformed conditional CZ args '%s' in %s\n", stmts[i + 3], path);
+                return 0;
+            }
             char tmp_a[64];
-            size_t la = (size_t)(comma - (czarg + 3));
+            size_t la = (size_t)(comma - cz_args);
             if (la >= sizeof(tmp_a)) return 0;
-            memcpy(tmp_a, czarg + 3, la); tmp_a[la] = '\0';
-            int qa = parse_qidx(tmp_a, pq->width);
-            int qb = parse_qidx(comma + 1, pq->width);
-            if (qa < 0 || qb < 0 || qa == qb || qa == qt || qb == qt) return 0;
+            memcpy(tmp_a, cz_args, la); tmp_a[la] = '\0';
+            int qa = parse_qidx_strict(tmp_a, pq->qname, pq->width);
+            int qb = parse_qidx_strict(comma + 1, pq->qname, pq->width);
+            if (qa < 0 || qb < 0 || qa == qb || qa == qt || qb == qt) {
+                fprintf(stderr, "ERROR: invalid conditional CZ qubits in '%s' (%s)\n", stmts[i + 3], path);
+                return 0;
+            }
 
             /* Dynamically execute parsed 4-statement measurement block in exact Z[omega][1/2]! */
             PrimOp blk[4];
             blk[0].kind = P_H;    blk[0].cond_m = -1; blk[0].q0 = 2; blk[0].q1 = -1;
             blk[1].kind = P_MEAS; blk[1].cond_m = -1; blk[1].q0 = 2; blk[1].q1 = -1;
-            blk[2].kind = P_X;    blk[2].cond_m =  1; blk[2].q0 = 2; blk[2].q1 = -1;
-            blk[3].kind = P_CZ;   blk[3].cond_m =  1; blk[3].q0 = 0; blk[3].q1 =  1;
+            blk[2].kind = P_X;    blk[2].cond_m =  val_x;  blk[2].q0 = 2; blk[2].q1 = -1;
+            blk[3].kind = P_CZ;   blk[3].cond_m =  val_cz; blk[3].q0 = 0; blk[3].q1 =  1;
             if (!verify_meas_uncompute_block(blk)) {
                 fprintf(stderr, "TAMPER: measurement block failed Z[omega][1/2] Born check in %s\n", path);
                 return 0;
             }
             pq->n_meas_verified++;
+            if (pq->n_gates >= MAX_GATES) return 0;
             pq->gates[pq->n_gates++] = (HLGate){G_AND_DG, qa, qb, qt, -1};
             i += 4;
             continue;
         }
-        if (strncmp(s, "x ", 2) == 0) {
-            int q0 = parse_qidx(s + 2, pq->width);
-            if (q0 < 0) return 0;
+        if (strncmp(s, "x ", 2) == 0 || strncmp(s, "x\t", 2) == 0) {
+            if (strchr(s + 2, ',') != NULL) return 0;
+            int q0 = parse_qidx_strict(s + 2, pq->qname, pq->width);
+            if (q0 < 0 || pq->n_gates >= MAX_GATES) return 0;
             pq->gates[pq->n_gates++] = (HLGate){G_X, q0, -1, -1, -1};
-        } else if (strncmp(s, "cx ", 3) == 0) {
+        } else if (strncmp(s, "cx ", 3) == 0 || strncmp(s, "cx\t", 3) == 0) {
             char *c1 = strchr(s + 3, ',');
-            if (!c1) return 0;
+            if (!c1 || strchr(c1 + 1, ',') != NULL) return 0;
             *c1 = '\0';
-            int q0 = parse_qidx(s + 3, pq->width);
-            int q1 = parse_qidx(c1 + 1, pq->width);
-            if (q0 < 0 || q1 < 0 || q0 == q1) return 0;
+            int q0 = parse_qidx_strict(s + 3, pq->qname, pq->width);
+            int q1 = parse_qidx_strict(c1 + 1, pq->qname, pq->width);
+            if (q0 < 0 || q1 < 0 || q0 == q1 || pq->n_gates >= MAX_GATES) return 0;
             pq->gates[pq->n_gates++] = (HLGate){G_CX, q0, q1, -1, -1};
-        } else if (strncmp(s, "ccx ", 4) == 0) {
+        } else if (strncmp(s, "ccx ", 4) == 0 || strncmp(s, "ccx\t", 4) == 0) {
             char *c1 = strchr(s + 4, ',');
             char *c2 = c1 ? strchr(c1 + 1, ',') : NULL;
-            if (!c1 || !c2) return 0;
+            if (!c1 || !c2 || strchr(c2 + 1, ',') != NULL) return 0;
             *c1 = '\0'; *c2 = '\0';
-            int q0 = parse_qidx(s + 4, pq->width);
-            int q1 = parse_qidx(c1 + 1, pq->width);
-            int q2 = parse_qidx(c2 + 1, pq->width);
-            if (q0 < 0 || q1 < 0 || q2 < 0) return 0;
+            int q0 = parse_qidx_strict(s + 4, pq->qname, pq->width);
+            int q1 = parse_qidx_strict(c1 + 1, pq->qname, pq->width);
+            int q2 = parse_qidx_strict(c2 + 1, pq->qname, pq->width);
+            if (q0 < 0 || q1 < 0 || q2 < 0 || q0 == q1 || q0 == q2 || q1 == q2 || pq->n_gates >= MAX_GATES) return 0;
             pq->gates[pq->n_gates++] = (HLGate){G_CCX, q0, q1, q2, -1};
-        } else if (strncmp(s, "gidney_and_td1 ", 15) == 0) {
+        } else if (strncmp(s, "gidney_and_td1 ", 15) == 0 || strncmp(s, "gidney_and_td1\t", 15) == 0) {
             uses_gidney = 1;
             char *c1 = strchr(s + 15, ',');
             char *c2 = c1 ? strchr(c1 + 1, ',') : NULL;
             char *c3 = c2 ? strchr(c2 + 1, ',') : NULL;
-            if (!c1 || !c2 || !c3) return 0;
+            if (!c1 || !c2 || !c3 || strchr(c3 + 1, ',') != NULL) return 0;
             *c1 = '\0'; *c2 = '\0'; *c3 = '\0';
-            int q0 = parse_qidx(s + 15, pq->width);
-            int q1 = parse_qidx(c1 + 1, pq->width);
-            int q2 = parse_qidx(c2 + 1, pq->width);
-            int q3 = parse_qidx(c3 + 1, pq->width);
-            if (q0 < 0 || q1 < 0 || q2 < 0 || q3 < 0) return 0;
+            int q0 = parse_qidx_strict(s + 15, pq->qname, pq->width);
+            int q1 = parse_qidx_strict(c1 + 1, pq->qname, pq->width);
+            int q2 = parse_qidx_strict(c2 + 1, pq->qname, pq->width);
+            int q3 = parse_qidx_strict(c3 + 1, pq->qname, pq->width);
+            if (q0 < 0 || q1 < 0 || q2 < 0 || q3 < 0 ||
+                q0 == q1 || q0 == q2 || q0 == q3 || q1 == q2 || q1 == q3 || q2 == q3 ||
+                pq->n_gates >= MAX_GATES) return 0;
             pq->gates[pq->n_gates++] = (HLGate){G_AND_TD1, q0, q1, q2, q3};
         } else {
             fprintf(stderr, "ERROR: unrecognized QASM statement '%s' in %s\n", s, path);
@@ -581,8 +801,33 @@ static int parse_qasm_file(const char *path, ParsedQasm *pq) {
     return 1;
 }
 
+static int max2(int a, int b) { return a > b ? a : b; }
+static int max3(int a, int b, int c) { return max2(max2(a, b), c); }
+
+static void step_cx_depth(int *dp, int u, int v) {
+    int d = max2(dp[u], dp[v]) + 1;
+    dp[u] = d; dp[v] = d;
+}
+
+static void expand_gidney_and_depth(int *dp, int a, int b, int t, int aux) {
+    dp[t]++;
+    step_cx_depth(dp, t, aux);
+    step_cx_depth(dp, a, t);
+    step_cx_depth(dp, b, t);
+    step_cx_depth(dp, t, a);
+    step_cx_depth(dp, t, b);
+    dp[aux]++; dp[a]++; dp[b]++; dp[t]++;
+    step_cx_depth(dp, t, a);
+    step_cx_depth(dp, t, b);
+    step_cx_depth(dp, b, t);
+    step_cx_depth(dp, a, t);
+    step_cx_depth(dp, t, aux);
+    dp[t] += 2;
+}
+
 static int verify_sbox_qasm(const char *path, int n_in, const uint8_t *tbl, int in_place,
-                            int exp_w, int exp_t, int exp_td, int exp_toff, int exp_cnot, int exp_meas) {
+                            int exp_w, int exp_t, int exp_td, int exp_toff, int exp_cnot, int exp_meas,
+                            int exp_dlog, int exp_dpar, int exp_dqk) {
     ParsedQasm pq;
     if (!parse_qasm_file(path, &pq)) return 0;
     if (pq.width != exp_w) { fprintf(stderr, "%s: width mismatch\n", path); return 0; }
@@ -624,45 +869,87 @@ static int verify_sbox_qasm(const char *path, int n_in, const uint8_t *tbl, int 
         }
     }
 
-    int tw[MAX_WIDTH] = {0}, toffw[MAX_WIDTH] = {0};
+    int tw[MAX_WIDTH] = {0}, tw_dyn[MAX_WIDTH] = {0}, toffw[MAX_WIDTH] = {0};
+    int d_log[MAX_WIDTH] = {0}, d_par[MAX_WIDTH] = {0}, d_qk[MAX_WIDTH] = {0};
+    int ctd = 0, c_read = 0, c_qk = 0;
     int t_cnt = 0, toff_cnt = 0, cnot_cnt = 0, meas_cnt = 0;
     for (int i = 0; i < pq.n_gates; i++) {
         HLGate g = pq.gates[i];
-        if (g.op == G_CX) {
+        if (g.op == G_X) {
+            d_log[g.a]++; d_par[g.a]++; d_qk[g.a]++;
+        } else if (g.op == G_CX) {
             cnot_cnt++;
-            int d = tw[g.a] > tw[g.b] ? tw[g.a] : tw[g.b];
-            tw[g.a] = tw[g.b] = d;
-            int td = toffw[g.a] > toffw[g.b] ? toffw[g.a] : toffw[g.b];
-            toffw[g.a] = toffw[g.b] = td;
+            int d = max2(tw[g.a], tw[g.b]); tw[g.a] = tw[g.b] = d;
+            int d2 = max2(tw_dyn[g.a], tw_dyn[g.b]); tw_dyn[g.a] = tw_dyn[g.b] = d2;
+            int td = max2(toffw[g.a], toffw[g.b]); toffw[g.a] = toffw[g.b] = td;
+            step_cx_depth(d_log, g.a, g.b);
+            step_cx_depth(d_par, g.a, g.b);
+            step_cx_depth(d_qk,  g.a, g.b);
         } else if (g.op == G_CCX) {
             toff_cnt++;
-            int m = toffw[g.a] > toffw[g.b] ? toffw[g.a] : toffw[g.b];
-            if (toffw[g.c] > m) m = toffw[g.c];
-            toffw[g.a] = toffw[g.b] = toffw[g.c] = m + 1;
+            int m = max3(toffw[g.a], toffw[g.b], toffw[g.c]) + 1;
+            toffw[g.a] = toffw[g.b] = toffw[g.c] = m;
+            int ml = max3(d_log[g.a], d_log[g.b], d_log[g.c]) + 1;
+            d_log[g.a] = d_log[g.b] = d_log[g.c] = ml;
+            int mp = max3(d_par[g.a], d_par[g.b], d_par[g.c]) + 1;
+            d_par[g.a] = d_par[g.b] = d_par[g.c] = mp;
+            int mq = max3(d_qk[g.a], d_qk[g.b], d_qk[g.c]) + 1;
+            d_qk[g.a] = d_qk[g.b] = d_qk[g.c] = mq;
         } else if (g.op == G_AND_TD1) {
             t_cnt += 4; cnot_cnt += 10;
-            int m = tw[g.a] > tw[g.b] ? tw[g.a] : tw[g.b];
-            if (tw[g.c] > m) m = tw[g.c];
-            if (tw[g.d] > m) m = tw[g.d];
-            tw[g.a] = tw[g.b] = tw[g.c] = tw[g.d] = m + 1;
+            int m = max2(max2(tw[g.a], tw[g.b]), max2(tw[g.c], tw[g.d])) + 1;
+            tw[g.a] = tw[g.b] = tw[g.c] = tw[g.d] = m;
+            int m2 = max2(max2(tw_dyn[g.a], tw_dyn[g.b]), max2(tw_dyn[g.c], tw_dyn[g.d])) + 1;
+            tw_dyn[g.a] = tw_dyn[g.b] = tw_dyn[g.c] = tw_dyn[g.d] = m2;
+            expand_gidney_and_depth(d_log, g.a, g.b, g.c, g.d);
+            expand_gidney_and_depth(d_par, g.a, g.b, g.c, g.d);
+            expand_gidney_and_depth(d_qk,  g.a, g.b, g.c, g.d);
         } else if (g.op == G_AND_DG) {
             meas_cnt++;
-            int d = tw[g.a] > tw[g.b] ? tw[g.a] : tw[g.b];
-            tw[g.a] = tw[g.b] = d;
+            int d = max2(tw[g.a], tw[g.b]); tw[g.a] = tw[g.b] = d;
+            int dm_td = max2(tw_dyn[g.c], ctd); tw_dyn[g.c] = dm_td;
+            int dcz_td = max3(tw_dyn[g.a], tw_dyn[g.b], dm_td);
+            tw_dyn[g.a] = tw_dyn[g.b] = ctd = dcz_td;
+            /* Logical depth (qubit-only) */
+            d_log[g.c] += 3;
+            step_cx_depth(d_log, g.a, g.b);
+            /* Dynamic parallel depth (x || cz, creg m[1] RAW + WAR) */
+            d_par[g.c]++;
+            int dm = max2(d_par[g.c], c_read) + 1;
+            int dx = dm + 1;
+            int dcz = max3(d_par[g.a], d_par[g.b], dm) + 1;
+            d_par[g.c] = dx; d_par[g.a] = d_par[g.b] = dcz;
+            c_read = max2(dx, dcz);
+            /* Qiskit serialized depth on creg m[1] */
+            d_qk[g.c]++;
+            int dm_q = max2(d_qk[g.c], c_qk) + 1;
+            int dx_q = dm_q + 1;
+            d_qk[g.c] = dx_q;
+            int dcz_q = max3(d_qk[g.a], d_qk[g.b], dx_q) + 1;
+            d_qk[g.a] = d_qk[g.b] = c_qk = dcz_q;
         }
     }
-    int max_td = 0;
+    int max_td = 0, max_td_dyn = ctd, got_dlog = 0, got_dpar = c_read, got_dqk = c_qk;
     for (int i = 0; i < pq.width; i++) {
         int v = (t_cnt > 0) ? tw[i] : toffw[i];
         if (v > max_td) max_td = v;
+        if (tw_dyn[i] > max_td_dyn) max_td_dyn = tw_dyn[i];
+        if (d_log[i] > got_dlog) got_dlog = d_log[i];
+        if (d_par[i] > got_dpar) got_dpar = d_par[i];
+        if (d_qk[i]  > got_dqk)  got_dqk  = d_qk[i];
     }
-    if (t_cnt != exp_t || max_td != exp_td || toff_cnt != exp_toff || cnot_cnt != exp_cnot || meas_cnt != exp_meas) {
-        fprintf(stderr, "%s: metric mismatch (T=%d TD=%d Toff=%d CNOT=%d Meas=%d)\n",
-                path, t_cnt, max_td, toff_cnt, cnot_cnt, meas_cnt);
+    if (t_cnt > 0 && max_td_dyn != max_td) {
+        fprintf(stderr, "%s: T-depth not invariant under creg coupling (%d vs %d)\n", path, max_td, max_td_dyn);
         return 0;
     }
-    printf("  [PASS %3d/%3d + Z[w][1/2]] %-42s W=%2d T=%2d TD=%d Toff=%d CNOT=%3d Meas=%d\n",
-           n_pts, n_pts, path, pq.width, t_cnt, max_td, toff_cnt, cnot_cnt, meas_cnt);
+    if (t_cnt != exp_t || max_td != exp_td || toff_cnt != exp_toff || cnot_cnt != exp_cnot || meas_cnt != exp_meas ||
+        got_dlog != exp_dlog || got_dpar != exp_dpar || got_dqk != exp_dqk) {
+        fprintf(stderr, "%s: metric mismatch (T=%d TD=%d Toff=%d CNOT=%d Meas=%d D=%d/%d/%d)\n",
+                path, t_cnt, max_td, toff_cnt, cnot_cnt, meas_cnt, got_dlog, got_dpar, got_dqk);
+        return 0;
+    }
+    printf("  [PASS %3d/%3d + Z[w][1/2]] %-42s W=%2d T=%2d TD=%d Toff=%d CNOT=%3d Meas=%d D=(%2d/%2d/%2d)\n",
+           n_pts, n_pts, path, pq.width, t_cnt, max_td, toff_cnt, cnot_cnt, meas_cnt, got_dlog, got_dpar, got_dqk);
     return 1;
 }
 
@@ -718,26 +1005,26 @@ int main(int argc, char **argv) {
     if (argc == 3 && strcmp(argv[1], "--check-single-sbox") == 0) {
         /* Negative tamper-test hook: parse & verify a single QASM file (SKINNY-128 S_8 TD=3 or Keccak chi_5^-1) */
         if (strstr(argv[2], "keccak_chi5_inv") != NULL) {
-            return verify_sbox_qasm(argv[2], 5, CHI5_INV, 0, 24, 32, 2, 0, 176, 3) ? 0 : 1;
+            return verify_sbox_qasm(argv[2], 5, CHI5_INV, 0, 24, 32, 2, 0, 176, 3, 55, 59, 61) ? 0 : 1;
         }
-        return verify_sbox_qasm(argv[2], 8, SKINNY128, 0, 24, 40, 3, 0, 123, 2) ? 0 : 1;
+        return verify_sbox_qasm(argv[2], 8, SKINNY128, 0, 24, 40, 3, 0, 123, 2, 48, 51, 53) ? 0 : 1;
     }
 
     printf("=== Verifier #3 (Strict C99 <- executable qasm/*.qasm, ZERO JSON, ZERO floats) ===\n");
     int ok = 1;
-    ok &= verify_sbox_qasm("qasm/keccak_chi5_inplace_w5_nct.qasm",        5, CHI5,       1, 5,  0,  7, 7, 0,   0);
-    ok &= verify_sbox_qasm("qasm/ascon_s_inplace_w5_nct.qasm",            5, ASCON_S,    1, 5,  0,  7, 7, 6,   0);
-    ok &= verify_sbox_qasm("qasm/keccak_chi5_gidney_c1_td1.qasm",         5, CHI5,       0, 20, 20, 1, 0, 65,  0);
-    ok &= verify_sbox_qasm("qasm/keccak_chi5_gidney_c1_w12_td3.qasm",     5, CHI5,       0, 12, 20, 3, 0, 55,  0);
-    ok &= verify_sbox_qasm("qasm/ascon_s_gidney_c1_td1.qasm",             5, ASCON_S,    0, 20, 20, 1, 0, 74,  0);
-    ok &= verify_sbox_qasm("qasm/ascon_s_gidney_c1_w12_td3.qasm",         5, ASCON_S,    0, 12, 20, 3, 0, 64,  0);
-    ok &= verify_sbox_qasm("qasm/keccak_chi5_inv_gidney_c1_td2_8and.qasm",5, CHI5_INV,   0, 24, 32, 2, 0, 176, 3);
-    ok &= verify_sbox_qasm("qasm/ascon_sinv_gidney_c1_td2_8and.qasm",     5, ASCON_SINV, 0, 24, 32, 2, 0, 185, 3);
-    ok &= verify_sbox_qasm("qasm/skinny128_s8_inplace_w8_nct.qasm",       8, SKINNY128,  1, 8,  0,  4, 8, 0,   0);
-    ok &= verify_sbox_qasm("qasm/skinny128_s8_inplace_w12_gidney_td4.qasm",8,SKINNY128,  1, 12, 32, 4, 0, 88,  8);
-    ok &= verify_sbox_qasm("qasm/skinny128_s8_gidney_c1_td3_10and.qasm",  8, SKINNY128,  0, 24, 40, 3, 0, 123, 2);
-    ok &= verify_sbox_qasm("qasm/skinny64_s4_gidney_c1_td2.qasm",         4, SKINNY64,   0, 11, 16, 2, 0, 48,  0);
-    ok &= verify_sbox_qasm("qasm/skinny64_s4_inv_gidney_c1_td2.qasm",     4, SKINNY64_INV,0,12, 16, 2, 0, 56,  0);
+    ok &= verify_sbox_qasm("qasm/keccak_chi5_inplace_w5_nct.qasm",        5, CHI5,       1, 5,  0,  7, 7, 0,   0, 11, 11, 11);
+    ok &= verify_sbox_qasm("qasm/ascon_s_inplace_w5_nct.qasm",            5, ASCON_S,    1, 5,  0,  7, 7, 6,   0, 14, 14, 14);
+    ok &= verify_sbox_qasm("qasm/keccak_chi5_gidney_c1_td1.qasm",         5, CHI5,       0, 20, 20, 1, 0, 65,  0, 16, 16, 16);
+    ok &= verify_sbox_qasm("qasm/keccak_chi5_gidney_c1_w12_td3.qasm",     5, CHI5,       0, 12, 20, 3, 0, 55,  0, 37, 37, 37);
+    ok &= verify_sbox_qasm("qasm/ascon_s_gidney_c1_td1.qasm",             5, ASCON_S,    0, 20, 20, 1, 0, 74,  0, 20, 20, 20);
+    ok &= verify_sbox_qasm("qasm/ascon_s_gidney_c1_w12_td3.qasm",         5, ASCON_S,    0, 12, 20, 3, 0, 64,  0, 39, 39, 39);
+    ok &= verify_sbox_qasm("qasm/keccak_chi5_inv_gidney_c1_td2_8and.qasm",5, CHI5_INV,   0, 24, 32, 2, 0, 176, 3, 55, 59, 61);
+    ok &= verify_sbox_qasm("qasm/ascon_sinv_gidney_c1_td2_8and.qasm",     5, ASCON_SINV, 0, 24, 32, 2, 0, 185, 3, 59, 63, 65);
+    ok &= verify_sbox_qasm("qasm/skinny128_s8_inplace_w8_nct.qasm",       8, SKINNY128,  1, 8,  0,  4, 8, 0,   0, 11, 11, 11);
+    ok &= verify_sbox_qasm("qasm/skinny128_s8_inplace_w12_gidney_td4.qasm",8,SKINNY128,  1, 12, 32, 4, 0, 88,  8, 72, 81, 89);
+    ok &= verify_sbox_qasm("qasm/skinny128_s8_gidney_c1_td3_10and.qasm",  8, SKINNY128,  0, 24, 40, 3, 0, 123, 2, 48, 51, 53);
+    ok &= verify_sbox_qasm("qasm/skinny64_s4_gidney_c1_td2.qasm",         4, SKINNY64,   0, 11, 16, 2, 0, 48,  0, 30, 30, 30);
+    ok &= verify_sbox_qasm("qasm/skinny64_s4_inv_gidney_c1_td2.qasm",     4, SKINNY64_INV,0,12, 16, 2, 0, 56,  0, 30, 30, 30);
 
     ok &= verify_ascon_linear_qasm("qasm/ascon_linear_320_min_cnot.qasm",  1065, 66, 0);
     ok &= verify_ascon_linear_qasm("qasm/ascon_linear_320_min_depth.qasm", 1163, 24, 0);

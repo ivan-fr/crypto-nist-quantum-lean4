@@ -19,17 +19,20 @@ import NistQuantum.Records.AsconLinear320MinDepth
 import NistQuantum.Records.AsconLinear320StrictId
 
 /-!
-# Master Index of All 16 Quantum & 8 Classical Masking Circuits (v1.0.0)
+# Master Index of All 16 Quantum & 8 Classical Low-AND-Depth Circuits (v1.1.0)
 
 Aggregates all pure-kernel Lean 4.37.0 theorems (zero Mathlib, zero `sorry`,
-zero `native_decide`, strictly standard axioms across all 100 audited theorems):
+zero `native_decide`, strictly standard axioms across all 113 audited theorems):
 1. Three 320-qubit NIST SP 800-232 ASCON in-place linear diffusion layers (`Σ₀..Σ₄`)
    universally verified across all $2^{64}$ inputs per word ($2^{320}$ states).
 2. Thirteen nonlinear quantum S-box circuits across NIST FIPS 202 Keccak (`χ₅`, `χ₅⁻¹`),
-   NIST SP 800-232 ASCON (`S`, `S⁻¹`), and CRYPTO 2016 SKINNY-128 (`S₈`) & SKINNY-64
-   (`S₄`, `S₄⁻¹`), each lifted to exact complex-amplitude superposition theorems over
-   $\mathbb{Z}[\omega][1/2]$ with Born-rule $P(m) = 1/2$ measurement invariance.
-3. Eight classical low-AND-depth masking circuits (`AD = 2, 3`).
+   NIST SP 800-232 ASCON (`S`, `S⁻¹`), and Beierle et al. (CRYPTO 2016) SKINNY-128 (`S₈`)
+   & SKINNY-64 (`S₄`, `S₄⁻¹`), each lifted to exact complex-amplitude superposition theorems over
+   $\mathbb{Z}[\omega][1/2]$ with Born-rule $P(m) = 1/2$ measurement invariance and certified
+   across all three OpenQASM DAG depth conventions (`fullDepth`, `dynamicDepthParallel`,
+   `qasmQiskitDepth`) plus classical-register-coupled `tDepthDynamic` invariance.
+3. Eight classical low-AND-depth Boolean circuits (masking-friendly algebraic decompositions,
+   `AD = 2, 3`).
 4. Exact algebraic degrees and width-unbounded depth lower bounds for all 8 S-boxes.
 -/
 
@@ -127,6 +130,86 @@ theorem skinny64S4InvGidneyC1TD2_quantum_superposition_exact (ms : List Bool) (�
     (∀ s' : BitVec 12, (∀ x : BitVec 4, s' ≠ packC1 4 12 x (skinny64S4Inv x)) → evalGatesQuantum 12 skinny64S4InvGidneyC1TD2.prog.toList ms ψ s' = 0) ∧
     allMeasurementsBornHalf 12 skinny64S4InvGidneyC1TD2.prog.toList ms ψ :=
   liftC1_quantum 4 skinny64S4Inv skinny64S4InvGidneyC1TD2 skinny64S4InvGidneyC1TD2_wf skinny64S4InvGidneyC1TD2_correct ms ψ hsupp
+
+/-! ### Explicit Dynamic-Circuit & Qiskit-Matching OpenQASM DAG Depths (All 13 Nonlinear Circuits) -/
+
+theorem keccakChi5InplaceW5Nct_dynamic_depth :
+    keccakChi5InplaceW5Nct.fullDepth = 11 ∧
+    keccakChi5InplaceW5Nct.dynamicDepthParallel = 11 ∧
+    keccakChi5InplaceW5Nct.qasmQiskitDepth = 11 ∧
+    keccakChi5InplaceW5Nct.tDepthDynamic = keccakChi5InplaceW5Nct.tDepth := by decide
+
+theorem asconSInplaceW5Nct_dynamic_depth :
+    asconSInplaceW5Nct.fullDepth = 14 ∧
+    asconSInplaceW5Nct.dynamicDepthParallel = 14 ∧
+    asconSInplaceW5Nct.qasmQiskitDepth = 14 ∧
+    asconSInplaceW5Nct.tDepthDynamic = asconSInplaceW5Nct.tDepth := by decide
+
+theorem keccakChi5GidneyC1TD1_dynamic_depth :
+    keccakChi5GidneyC1TD1.fullDepth = 16 ∧
+    keccakChi5GidneyC1TD1.dynamicDepthParallel = 16 ∧
+    keccakChi5GidneyC1TD1.qasmQiskitDepth = 16 ∧
+    keccakChi5GidneyC1TD1.tDepthDynamic = keccakChi5GidneyC1TD1.tDepth := by decide
+
+theorem keccakChi5GidneyC1W12TD3_dynamic_depth :
+    keccakChi5GidneyC1W12TD3.fullDepth = 37 ∧
+    keccakChi5GidneyC1W12TD3.dynamicDepthParallel = 37 ∧
+    keccakChi5GidneyC1W12TD3.qasmQiskitDepth = 37 ∧
+    keccakChi5GidneyC1W12TD3.tDepthDynamic = keccakChi5GidneyC1W12TD3.tDepth := by decide
+
+theorem asconSGidneyC1TD1_dynamic_depth :
+    asconSGidneyC1TD1.fullDepth = 20 ∧
+    asconSGidneyC1TD1.dynamicDepthParallel = 20 ∧
+    asconSGidneyC1TD1.qasmQiskitDepth = 20 ∧
+    asconSGidneyC1TD1.tDepthDynamic = asconSGidneyC1TD1.tDepth := by decide
+
+theorem asconSGidneyC1W12TD3_dynamic_depth :
+    asconSGidneyC1W12TD3.fullDepth = 39 ∧
+    asconSGidneyC1W12TD3.dynamicDepthParallel = 39 ∧
+    asconSGidneyC1W12TD3.qasmQiskitDepth = 39 ∧
+    asconSGidneyC1W12TD3.tDepthDynamic = asconSGidneyC1W12TD3.tDepth := by decide
+
+theorem keccakChi5InvGidneyC1TD2_8And_dynamic_depth :
+    keccakChi5InvGidneyC1TD2_8And.fullDepth = 55 ∧
+    keccakChi5InvGidneyC1TD2_8And.dynamicDepthParallel = 59 ∧
+    keccakChi5InvGidneyC1TD2_8And.qasmQiskitDepth = 61 ∧
+    keccakChi5InvGidneyC1TD2_8And.tDepthDynamic = keccakChi5InvGidneyC1TD2_8And.tDepth := by decide
+
+theorem asconSInvGidneyC1TD2_8And_dynamic_depth :
+    asconSInvGidneyC1TD2_8And.fullDepth = 59 ∧
+    asconSInvGidneyC1TD2_8And.dynamicDepthParallel = 63 ∧
+    asconSInvGidneyC1TD2_8And.qasmQiskitDepth = 65 ∧
+    asconSInvGidneyC1TD2_8And.tDepthDynamic = asconSInvGidneyC1TD2_8And.tDepth := by decide
+
+theorem skinny128S8InplaceW8Nct_dynamic_depth :
+    skinny128S8InplaceW8Nct.fullDepth = 11 ∧
+    skinny128S8InplaceW8Nct.dynamicDepthParallel = 11 ∧
+    skinny128S8InplaceW8Nct.qasmQiskitDepth = 11 ∧
+    skinny128S8InplaceW8Nct.tDepthDynamic = skinny128S8InplaceW8Nct.tDepth := by decide
+
+theorem skinny128S8InplaceW12GidneyTD4_dynamic_depth :
+    skinny128S8InplaceW12GidneyTD4.fullDepth = 72 ∧
+    skinny128S8InplaceW12GidneyTD4.dynamicDepthParallel = 81 ∧
+    skinny128S8InplaceW12GidneyTD4.qasmQiskitDepth = 89 ∧
+    skinny128S8InplaceW12GidneyTD4.tDepthDynamic = skinny128S8InplaceW12GidneyTD4.tDepth := by decide
+
+theorem skinny128S8GidneyC1TD3_10And_dynamic_depth :
+    skinny128S8GidneyC1TD3_10And.fullDepth = 48 ∧
+    skinny128S8GidneyC1TD3_10And.dynamicDepthParallel = 51 ∧
+    skinny128S8GidneyC1TD3_10And.qasmQiskitDepth = 53 ∧
+    skinny128S8GidneyC1TD3_10And.tDepthDynamic = skinny128S8GidneyC1TD3_10And.tDepth := by decide
+
+theorem skinny64S4GidneyC1TD2_dynamic_depth :
+    skinny64S4GidneyC1TD2.fullDepth = 30 ∧
+    skinny64S4GidneyC1TD2.dynamicDepthParallel = 30 ∧
+    skinny64S4GidneyC1TD2.qasmQiskitDepth = 30 ∧
+    skinny64S4GidneyC1TD2.tDepthDynamic = skinny64S4GidneyC1TD2.tDepth := by decide
+
+theorem skinny64S4InvGidneyC1TD2_dynamic_depth :
+    skinny64S4InvGidneyC1TD2.fullDepth = 30 ∧
+    skinny64S4InvGidneyC1TD2.dynamicDepthParallel = 30 ∧
+    skinny64S4InvGidneyC1TD2.qasmQiskitDepth = 30 ∧
+    skinny64S4InvGidneyC1TD2.tDepthDynamic = skinny64S4InvGidneyC1TD2.tDepth := by decide
 
 /-! ### Master Frontier Summary Theorems -/
 

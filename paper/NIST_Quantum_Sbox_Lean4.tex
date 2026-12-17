@@ -44,60 +44,60 @@
 \address{Independent Researcher}
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
-All 16 quantum circuits (synchronized across JSON, 100\% executable OpenQASM~2.0, and Lean~4), all 8 classical low-$\AD$ masking circuits, SHA-256 manifests, four decoupled zero-float verifiers (Lean~4.37.0, Julia, strict C99, Python~3), figure scripts, and the zero-Mathlib Lean~4.37.0 proof library accompany this manuscript.}
+All 16 quantum circuits (synchronized across JSON, 100\% executable OpenQASM~2.0, and Lean~4), all 8 classical low-$\AD$ Boolean circuits, SHA-256 manifests, four decoupled zero-float verifiers (Lean~4.37.0, Julia, strict C99 with an 8-case automated negative test suite, and Python~3), a standalone C99 exhaustive-bounds reproducer, figure scripts, and the zero-Mathlib Lean~4.37.0 proof library accompany this manuscript (v1.1.0).}
 
 \date{2026}
 
 \subjclass[2020]{81P68, 94A60, 11T71, 68V15}
-\keywords{ASCON, NIST SP 800-232, Keccak, SHA-3, NIST FIPS 202, SKINNY-128, SKINNY-64, quantum circuits, in-place CNOT synthesis, Gidney AND gate, T-depth, Boolean masking, Lean~4 formal verification, algebraic degree lower bounds}
+\keywords{ASCON, NIST SP 800-232, Keccak, SHA-3, NIST FIPS 202, SKINNY-128, SKINNY-64, quantum circuits, in-place CNOT synthesis, Gidney AND gate, T-depth, low-AND-depth Boolean circuits, Lean~4 formal verification, algebraic degree lower bounds}
 
 \begin{document}
 
 \begin{abstract}
-We present and machine-check in pure-kernel Lean~4.37.0 (zero Mathlib, zero \code{sorry}, zero \code{native\ub decide}, strictly standard axioms across all \textbf{100} audited theorems) a unified suite of \textbf{16} reversible quantum circuits and \textbf{8} classical low-multiplicative-depth ($\AD$) Boolean masking circuits spanning three international symmetric cryptographic standards: \textbf{NIST SP~800-232 (ASCON)}, \textbf{NIST FIPS~202 (SHA-3 / Keccak)}, and \textbf{CRYPTO~2016 / ISO (SKINNY-128 and SKINNY-64)}.
+We present and machine-check in pure-kernel Lean~4.37.0 (zero Mathlib, zero \code{sorry}, zero \code{native\ub decide}, strictly standard axioms across all \textbf{113} audited theorems) a unified suite of \textbf{16} reversible quantum circuits and \textbf{8} classical low-multiplicative-depth ($\AD$) Boolean circuits (masking-friendly algebraic decompositions) spanning \textbf{NIST SP~800-232 (ASCON)}, \textbf{NIST FIPS~202 (SHA-3 / Keccak)}, and \textbf{Beierle et al.\ (CRYPTO~2016) SKINNY-128 and SKINNY-64} (the lightweight tweakable block cipher family forming the core primitive of NIST LWC finalist Romulus).
 
-Four complexity records are formally certified end-to-end:
+Four complexity frontiers are formally certified end-to-end:
 (1)~\emph{ASCON 320-qubit in-place linear diffusion} ($\Sigma_0\dots\Sigma_4$, 0 ancillas), where a machine-checked $\F_2$-linearity basis-reduction theorem formally lifts 64-basis matrix equality to universal correctness across all $2^{64}$ inputs per word ($2^{320}$ states), certifying three profiles improving upon Roy et al.\ (\emph{ePrint~2023/617}: $1{,}595\;\CNOT$s, depth~$119$): min-$\CNOT$ ($1{,}065\;\CNOT$s, depth~$66$, $-33.2\%$), min-depth ($1{,}163\;\CNOT$s, depth~$24$, $4.96\times$ shallower), and strict identity permutation $P=I$ ($1{,}367\;\CNOT$s, depth~$55$);
-(2)~\emph{model-minimal $\AD=2$ / $\TD=2$, $8$-$\AND$ circuits for Keccak $\chi_5^{-1}$ and ASCON $S^{-1}$}, reducing nonlinear gates by $-20\%$ from the standard $10$-$\AND$ cyclic construction ($T=32$, $\WCT=24$, $\TD\times\WCT=48$, $3$ inline measurement $\ANDdg$s), with exhaustive search over all $11{,}935$ rank-2 Layer-1 pairs ruling out $7$-$\AND$ solutions in the affine-factor Layer-2 model;
-(3)~\emph{SKINNY-128 $S_8/S_8^{-1}$ algebraic depth collapse}, cutting published $\AD=3$ classical masking baselines ($45$ gates, $31\;\mathrm{XOR}$s) to $31$ and $30$ total gates ($-64.5\%$ and $-67.7\%$ XORs) in $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ and $37$ gates each in $\{\AND,\mathrm{XOR},\mathrm{XNOR}\}$, alongside a model-minimal $\TD=3$ quantum $S_8$ circuit ($T=40$, $\WCT=24$) and a true in-place Clifford+$T$ unitary $S_8$ circuit ($\WCT=12$, $T=32$, $\TD=4$, $\TD\times\WCT=48$); and
+(2)~\emph{model-minimal $\AD=2$ / $\TD=2$, $8$-$\AND$ circuits for Keccak $\chi_5^{-1}$ and ASCON $S^{-1}$}, reducing nonlinear gates by $-20\%$ from the standard $10$-$\AND$ cyclic construction ($T=32$, $\WCT=24$, $\TD\times\WCT=48$, $3$ inline measurement $\ANDdg$s), with a standalone C99 reproducer confirming over all $11{,}935$ rank-2 Layer-1 pairs that no $7$-$\AND$ solution exists in the affine-factor Layer-2 model;
+(3)~\emph{SKINNY-128 $S_8/S_8^{-1}$ algebraic depth collapse}, cutting multiplicative depth by $-25\%$ ($\AD=4\to 3$, attaining the algebraic lower bound $\lceil\log_2 6\rceil=3$) relative to the CRYPTO~2016 specification ($8\;\mathrm{NOR}, 8\;\mathrm{XOR}$) at a cost of just $+2$ nonlinear gates and $+3/+2$ XORs ($31$ and $30$ total gates in $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$; $37$ gates each in NOT-free $\{\AND,\mathrm{XOR},\mathrm{XNOR}\}$), alongside a model-minimal $\TD=3$ quantum $S_8$ circuit ($T=40$, $\WCT=24$) and a true in-place Clifford+$T$ unitary $S_8$ circuit ($\WCT=12$, $T=32$, $\TD=4$, $\TD\times\WCT=48$); and
 (4)~\emph{exact $7$-Toffoli $0$-ancilla $W=5$ in-place Keccak $\chi_5$ and ASCON $S$}, complementary $\TD=1$ and compact $\WCT=12$ forward circuits, and $4$-$\AND$ $\TD=2$ / $\AD=2$ SKINNY-64 $S_4/S_4^{-1}$ circuits.
 
-Beyond computational-basis correctness, we formalize exact complex-amplitude quantum semantics over $\Z[\omega][1/2] = \Z[1/\sqrt{2},i]$ matching our 17-gate \code{gidney\ub and\ub td1} OpenQASM~2.0 body gate-for-gate (with exact Born-rule $P(m)=1/2$ measurement invariance and phase-free $\ANDdg$ recovery), prove width-unbounded depth lower bounds via formal Boolean M\"obius inversion for all 8 S-boxes, and independently cross-verify every artifact across four genuinely decoupled zero-float toolchains (Lean~4, Julia, strict C99, and Python~3).
+Beyond computational-basis correctness, we formalize exact complex-amplitude quantum semantics over $\Z[\omega][1/2] = \Z[1/\sqrt{2},i]$ matching our 17-gate \code{gidney\ub and\ub td1} OpenQASM~2.0 body gate-for-gate (with exact Born-rule $P(m)=1/2$ measurement invariance and phase-free $\ANDdg$ recovery), formally certify all three OpenQASM DAG depth conventions (qubit-only logical depth, parallel dynamic-circuit depth, and strict Qiskit-matching classical-register-serialized depth) together with strict $\TD$ invariance, prove width-unbounded depth lower bounds via formal Boolean M\"obius inversion for all 8 S-boxes, and independently cross-verify every artifact across four decoupled zero-float toolchains plus a standalone C99 exhaustive-bounds reproducer.
 \end{abstract}
 
 \maketitle
 
 \section{Introduction}\label{sec:intro}
 
-Fault-tolerant quantum resource estimation for Grover's algorithm and quantum collision and preimage search against standardized symmetric primitives---specifically \textbf{NIST SP~800-232 ASCON}~\cite{NISTSP800232,Dobraunig2021}, \textbf{NIST FIPS~202 SHA-3 / Keccak}~\cite{NISTFIPS202}, and the ISO/CRYPTO~2016 tweakable block cipher family \textbf{SKINNY}~\cite{Beierle2016}---depends directly on both the non-Clifford ($T$-count, $T$-depth, Toffoli-count, physical width $\WCT$) cost of S-boxes and the in-place Clifford ($\CNOT$ count and depth) cost of wide linear diffusion layers~\cite{Roy2023,Oh2024,Lee2024,Bijwe2020}. In parallel, low-latency Boolean masking schemes (Threshold Implementations, DOM, HPC, PINI) require S-box decompositions attaining the algebraic minimum multiplicative depth $\AD = \lceil \log_2 \deg(S) \rceil$ with minimal nonlinear ($\AND$) and inter-share linear ($\mathrm{XOR}$) overhead~\cite{Bilgin2015,Stoffelen2016}.
+Fault-tolerant quantum resource estimation for Grover's algorithm and quantum collision and preimage search against prominent symmetric primitives---specifically \textbf{NIST SP~800-232 ASCON}~\cite{NISTSP800232,Dobraunig2021}, \textbf{NIST FIPS~202 SHA-3 / Keccak}~\cite{NISTFIPS202}, and the \textbf{CRYPTO~2016} lightweight tweakable block cipher family \textbf{SKINNY}~\cite{Beierle2016} (core primitive of NIST LWC finalist Romulus)---depends directly on both the non-Clifford ($T$-count, $T$-depth, Toffoli-count, physical width $\WCT$) cost of S-boxes and the in-place Clifford ($\CNOT$ count and depth) cost of wide linear diffusion layers~\cite{Roy2023,Oh2024,Lee2024,Bijwe2020}. In parallel, masking-friendly algebraic decompositions for low-latency Boolean sharing schemes (Threshold Implementations, DOM, HPC, PINI) seek S-box circuits attaining the algebraic minimum multiplicative depth $\AD = \lceil \log_2 \deg(S) \rceil$ with minimal nonlinear ($\AND$) and linear ($\mathrm{XOR}$) gate overhead~\cite{Bilgin2015,Stoffelen2016}.
 
 Despite rapid progress in automated circuit synthesis, published benchmarks frequently suffer from three verification gaps:
-(i)~linear 320-qubit diffusion circuits and out-of-place/in-place S-box circuits are rarely distributed as 100\% executable standard OpenQASM~2.0 without unexpanded stub gates;
+(i)~linear 320-qubit diffusion circuits and out-of-place/in-place S-box circuits are rarely distributed as 100\% executable standard OpenQASM~2.0 without unexpanded stub gates or ambiguous dynamic-circuit depth accounting;
 (ii)~classical truth-table testing fails to certify complex relative phases, strict $\ket{0}$-target and $\ket{0}$-auxiliary preconditions before Gidney $\AND$ gadgets~\cite{Gidney2018}, or exact Born-rule $P(m)=1/2$ measurement uncomputation without decoherence; and
-(iii)~constructive upper bounds, restricted-model lower bounds, and open global optimality questions are often conflated.
+(iii)~constructive upper bounds, restricted-model lower bounds, physical side-channel security, and open global optimality questions are often conflated.
 
 \subsection*{Summary of Contributions}
-We close these gaps across ASCON, Keccak, and SKINNY via a zero-Mathlib, pure-kernel Lean~4.37.0 formalization (\textbf{100} audited theorems, strictly standard axioms \code{[propext, Classical.choice, Quot.sound]}), synchronized across JSON, 100\% executable OpenQASM~2.0, and Lean~4, and cross-checked by four decoupled zero-float verifiers:
+We close these gaps across ASCON, Keccak, and SKINNY via a zero-Mathlib, pure-kernel Lean~4.37.0 formalization (\textbf{113} audited theorems, strictly standard axioms \code{[propext, Classical.choice, Quot.sound]}), synchronized across JSON, 100\% executable OpenQASM~2.0, and Lean~4, and cross-checked by four decoupled zero-float verifiers:
 \begin{itemize}
   \item \textbf{ASCON 320-Qubit In-Place Linear Diffusion (\Cref{sec:ascon-linear}):} Three certified 0-ancilla profiles---min-$\CNOT$ ($1{,}065$, depth~$66$), min-depth ($1{,}163$, depth~$24$, $4.96\times$ shallower than Roy et al.~\cite{Roy2023}), and strict identity permutation $P=I$ ($1{,}367$, depth~$55$)---each proved correct for \emph{all} $2^{64}$ inputs per word ($\forall x \in \F_2^{64}$) directly in Lean~4.
-  \item \textbf{Keccak $\chi_5 / \chi_5^{-1}$ and ASCON $S / S^{-1}$ Quantum \& Masking Frontier (\Cref{sec:keccak-ascon}):} Exact $8$-$\AND$ model-minimal $\AD=2$ / $\TD=2$ circuits for $\chi_5^{-1}$ and $S^{-1}$ ($T=32$, $\WCT=24$, $-20\%$ vs.\ standard $10$-$\AND$ cyclic constructions), paired with $0$-ancilla $W=5$ $7$-Toffoli in-place circuits and complementary $\TD=1$ ($\WCT=20$) and compact ($\WCT=12$, $\TD=3$) forward circuits.
-  \item \textbf{SKINNY-128 $S_8 / S_8^{-1}$ and SKINNY-64 $S_4 / S_4^{-1}$ Algebraic Depth Collapse (\Cref{sec:skinny}):} Model-minimal $\AD=3$ classical masking records ($31$ and $30$ total gates in $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$, cutting XORs by $-64.5\%$ and $-67.7\%$ vs.\ published $\AD=3$ baselines; $37$ gates each in $\{\AND,\mathrm{XOR},\mathrm{XNOR}\}$), a model-minimal $\TD=3$ quantum $S_8$ circuit ($T=40$, $\WCT=24$), a true in-place Clifford+$T$ unitary $S_8$ circuit ($\WCT=12$, $T=32$, $\TD=4$, $\TD\times\WCT=48$), and $4$-$\AND$ $\TD=2$ / $\AD=2$ circuits for $S_4$ and $S_4^{-1}$.
-  \item \textbf{Pure-Kernel Complex Quantum Semantics, Width-Unbounded Lower Bounds, and 4-Way Verification (\Cref{sec:lean,sec:scope,sec:verifiers}):} Exact $\Z[\omega][1/2]$ superposition semantics matching our 17-gate \code{gidney\ub and\ub td1} OpenQASM body gate-for-gate, formal Boolean M\"obius degree proofs and width-unbounded depth lower bounds for all 8 S-boxes, and four genuinely decoupled zero-float verifiers including negative tamper testing.
+  \item \textbf{Keccak $\chi_5 / \chi_5^{-1}$ and ASCON $S / S^{-1}$ Quantum \& Low-$\AD$ Frontier (\Cref{sec:keccak-ascon}):} Exact $8$-$\AND$ model-minimal $\AD=2$ / $\TD=2$ circuits for $\chi_5^{-1}$ and $S^{-1}$ ($T=32$, $\WCT=24$, $-20\%$ vs.\ standard $10$-$\AND$ cyclic constructions), paired with $0$-ancilla $W=5$ $7$-Toffoli in-place circuits, complementary $\TD=1$ ($\WCT=20$) and compact ($\WCT=12$, $\TD=3$) forward circuits, and a standalone C99 reproducer confirming both exhaustive search bounds in $<0.5\,\mathrm{s}$.
+  \item \textbf{SKINNY-128 $S_8 / S_8^{-1}$ and SKINNY-64 $S_4 / S_4^{-1}$ Algebraic Depth Collapse (\Cref{sec:skinny}):} Model-minimal $\AD=3$ low-$\AD$ Boolean circuits cutting multiplicative depth by $-25\%$ ($\AD=4\to 3$) vs.\ Beierle et al.~\cite{Beierle2016} ($8\;\mathrm{NOR}, 8\;\mathrm{XOR}$) for just $+2$ nonlinear gates and $+3/+2$ XORs ($31$ and $30$ total gates in $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$; $37$ gates each in $\{\AND,\mathrm{XOR},\mathrm{XNOR}\}$), a model-minimal $\TD=3$ quantum $S_8$ circuit ($T=40$, $\WCT=24$), a true in-place Clifford+$T$ unitary $S_8$ circuit ($\WCT=12$, $T=32$, $\TD=4$, $\TD\times\WCT=48$), and $4$-$\AND$ $\TD=2$ / $\AD=2$ circuits for $S_4$ and $S_4^{-1}$.
+  \item \textbf{Pure-Kernel Complex Quantum Semantics, Explicit Dynamic DAG Depths, Width-Unbounded Lower Bounds, and 4-Way Verification (\Cref{sec:lean,sec:scope,sec:verifiers}):} Exact $\Z[\omega][1/2]$ superposition semantics matching our 17-gate \code{gidney\ub and\ub td1} OpenQASM body gate-for-gate, formal Lean~4 certification of all three OpenQASM DAG depth conventions (qubit-only logical, parallel dynamic, and Qiskit-matching classical-register-serialized) plus strict $\TD$ invariance, formal Boolean M\"obius degree proofs and width-unbounded depth lower bounds for all 8 S-boxes, and four genuinely decoupled zero-float verifiers with an automated 8-case C99 negative test suite in CI.
 \end{itemize}
 
-\section{Standardized Cryptographic Specifications and Algebraic Invariants}\label{sec:standards}
+\section{Cryptographic Specifications and Algebraic Invariants}\label{sec:standards}
 
-Every target primitive is defined algebraically from its official standard specification inside \code{NistQuantum/Standards.lean} (zero hardcoded lookup tables as definitions), and all equivalences to official test vectors and lookup tables are proved inside Lean~4's kernel:
+Every target primitive is defined algebraically from its official specification inside \code{NistQuantum/\allowbreak Standards.lean} (zero hardcoded lookup tables as definitions), and all equivalences to official test vectors and lookup tables are proved inside Lean~4's kernel:
 
 \begin{itemize}
   \item \textbf{NIST FIPS~202 Keccak $\chi_5$ and $\chi_5^{-1}$:} For $x = (x_0,\dots,x_4)\in \F_2^5$, $\chi_5(x)_i = x_i \oplus (\neg x_{i+1 \bmod 5} \wedge x_{i+2 \bmod 5})$. Its inverse $\chi_5^{-1}$ (\code{keccakChi5Inv}) is proved bijective via \code{keccakChi5\ub inv\ub left} and \code{keccakChi5\ub inv\ub right}.
   \item \textbf{NIST SP~800-232 ASCON $S$, $S^{-1}$, and $\Sigma_0\dots\Sigma_4$:} Defined from the official bitslice equations (\code{asconSboxAlg}, MSB~$=x_0$, LSB~$=x_4$), proved identical to NIST SP~800-232 Table~2 (\code{asconSbox\ub eq\ub table}), affine-equivalent to $\chi_5$ (\code{asconSbox\ub affine\ub equiv\ub keccakChi5}), invertible (\code{asconSbox\ub inv\ub left}, \code{asconSbox\ub inv\ub right}), with differential uniformity $\delta=8$ (\code{asconSbox\ub diff\ub uniformity\ub 8}) and nonlinearity $\mathrm{NL}=8$ (\code{asconSbox\ub nonlinearity\ub 8}). The five 64-bit circulant diffusion maps are $\Sigma_j(x) = x \oplus (x \ggg r_{j,1}) \oplus (x \ggg r_{j,2})$ with shifts $(19,28)$, $(61,39)$, $(1,6)$, $(10,17)$, $(7,41)$.
-  \item \textbf{CRYPTO~2016 SKINNY-128 $S_8, S_8^{-1}$ and SKINNY-64 $S_4, S_4^{-1}$:} Defined from their four iterated $\mathrm{NOR}$-plus-bit-permutation rounds (\code{skinny128S8Alg}, \code{skinny64S4Alg}), proved invertible and checked against official CRYPTO~2016 Table~15 test vectors (\code{skinny128S8\ub test\ub vectors}, \code{skinny64S4\ub eq\ub table}).
+  \item \textbf{Beierle et al.\ (CRYPTO~2016) SKINNY-128 $S_8, S_8^{-1}$ and SKINNY-64 $S_4, S_4^{-1}$:} Lightweight tweakable block cipher family (core primitive of NIST LWC finalist Romulus), defined from their four iterated $\mathrm{NOR}$-plus-bit-permutation rounds (\code{skinny128S8Alg}, \code{skinny64S4Alg}), proved invertible and checked against official CRYPTO~2016 Table~15 test vectors (\code{skinny128S8\ub test\ub vectors}, \code{skinny64S4\ub eq\ub table}).
 \end{itemize}
 
 \begin{table}[ht]
 \centering
-\caption{Exact algebraic invariants certified in Lean~4.37.0 (\code{Standards.lean}, \code{LowerBounds.lean}) across all 8 standardized S-boxes.}
+\caption{Exact algebraic invariants certified in Lean~4.37.0 (\code{Standards.lean}, \code{LowerBounds.lean}) across all 8 S-boxes.}
 \label{tab:standards}
 \footnotesize
 \renewcommand{\code}[1]{{\normalfont\texttt{#1}}}
@@ -184,7 +184,7 @@ By factoring the degree-3 ANF terms of $\chi_5^{-1}$ into a shared three-quadrat
 Because $S_{\mathrm{ASCON}}$ is affine-equivalent to $\chi_5$ (\code{asconSbox\ub affine\ub equiv\ub keccakChi5}), pre- and post-composing with ASCON's inverse affine layers yields an exact $8$-$\AND$, $\AD=2$ circuit for $S_{\mathrm{ASCON}}^{-1}$ as well.
 
 \begin{proposition}[Exhaustive 7-AND Impossibility in the Affine-Factor Layer-2 Model]\label{prop:chi5inv-opt}
-Exhaustive enumeration over all $\binom{155}{2} = 11{,}935$ rank-2 pairs of quadratic forms in $\F_2[y_0,\dots,y_4]$ shows that \emph{zero} $7$-$\AND$ ($2$ in Layer~1 $+$ $5$ in Layer~2) decompositions can represent the degree-3 components of $\chi_5^{-1}$ via affine-factored Layer-2 products, whereas scanning all $\binom{155}{3} = 608{,}685$ Layer-1 triples finds exactly $25$ exact $8$-$\AND$ solutions.
+Exhaustive enumeration over all $\binom{155}{2} = 11{,}935$ pairs of distinct rank-1 quadratic products in $\F_2[y_0,\dots,y_4]$ modulo affine terms (corresponding to the Grassmannian $\mathrm{Gr}(2,5)$) shows that \emph{zero} $7$-$\AND$ ($2$ in Layer~1 $+$ $5$ in Layer~2) decompositions can represent $\chi_5^{-1}$ via affine-factored Layer-2 products, whereas scanning all $\binom{155}{3} = 608{,}685$ Layer-1 triples finds exactly $25$ exact $8$-$\AND$ solutions. This exhaustive bound is independently reproduced from scratch in CI by \code{c99/verify\ub exhaustive\ub bounds.c}.
 \end{proposition}
 
 Compiling these $8$-$\AND$ decompositions into Gidney's $4$-$T$ $T$-depth-1 $\AND$ and $0$-$T$ measurement-based $\ANDdg$ gadgets yields \texttt{keccak\_chi5\_inv\_gidney\_c1\_td2\_8and} and \code{ascon\ub sinv\ub gidney\ub c1\ub td2\ub 8and}: strict \textbf{$T$-depth~$2$}, \textbf{$T=32$}, $\WCT=24$, $\TD\times\WCT=48$, and $3$ inline measurement-based $\ANDdg$ uncomputations (zero garbage).
@@ -192,54 +192,54 @@ Compiling these $8$-$\AND$ decompositions into Gidney's $4$-$T$ $T$-depth-1 $\AN
 \subsection{In-Place \texorpdfstring{$W=5$}{W=5} NCT and Forward Gidney \texorpdfstring{$C_1$}{C1} Trade-Offs}
 For forward $\chi_5$ and $S_{\mathrm{ASCON}}$ ($\deg=2$), we certify three complementary points each:
 \begin{enumerate}
-  \item \textbf{0-Ancilla In-Place $W=5$ NCT (\code{keccak\ub chi5\ub inplace\ub w5\ub nct}, \code{ascon\ub s\ub inplace\ub w5\ub nct}):} $7\;\Toff$, $0\;\CNOT$ for $\chi_5$ (matching Lee et al.'s $\chi\text{-}Z_1$ in \emph{QIP~2024}~\cite{Lee2024}) and $7\;\Toff$, $6\;\CNOT$ for $S_{\mathrm{ASCON}}$. By pigeonhole ($3+3=6>5$), no two Toffolis can execute in parallel on $5$ qubits, so $\TD = 7$. Exhaustive meet-in-the-middle over all $732{,}261$ three-Toffoli polarity-CCX states across all $5!=120$ wire permutations confirms no $0$-CNOT polarity-CCX circuit computes $\chi_5$ in $\le 6$ Toffolis.
+  \item \textbf{0-Ancilla In-Place $W=5$ NCT (\code{keccak\ub chi5\ub inplace\ub w5\ub nct}, \code{ascon\ub s\ub inplace\ub w5\ub nct}):} $7\;\Toff$, $0\;\CNOT$ for $\chi_5$ (matching Lee et al.'s $\chi\text{-}Z_1$ in \emph{QIP~2024}~\cite{Lee2024}) and $7\;\Toff$, $6\;\CNOT$ for $S_{\mathrm{ASCON}}$. By pigeonhole ($3+3=6>5$), no two Toffolis can execute in parallel on $5$ qubits, so $\TD = 7$. Exact bidirectional meet-in-the-middle search in \code{c99/verify\ub exhaustive\ub bounds.c} over all $732{,}261$ states reachable in $\le 3$ polarity-controlled Toffoli gates (depth counts $1 / 120 / 9{,}940 / 722{,}200$) across all $5!=120$ output wire permutations proves $0$ solutions exist with $\le 6$ pure polarity-CCX gates (and confirms a depth-7 solution exists).
   \item \textbf{Strict $T$-Depth-1 Gidney $C_1$ (\code{*\ub gidney\ub c1\ub td1}):} $T=20$ ($5\;\AND$s), strict $\TD=1$ (zero control-sharing conflict via $5$ clean fan-out wires), $\WCT=20$, $\TD\times\WCT=20$.
   \item \textbf{Ultra-Compact Gidney $C_1$ (\code{*\ub gidney\ub c1\ub w12\ub td3}):} $\WCT=12$, $T=20$, $\TD=3$, $\TD\times\WCT=36$.
 \end{enumerate}
 
 \section{SKINNY-128 \texorpdfstring{($S_8, S_8^{-1}$)}{(S8, S8\^{}-1)} and SKINNY-64 \texorpdfstring{($S_4, S_4^{-1}$)}{(S4, S4\^{}-1)} Algebraic Depth Collapse}\label{sec:skinny}
 
-\subsection{Classical Low-AD Masking Records at Model-Minimal \texorpdfstring{$\AD = 3$}{AD = 3} and \texorpdfstring{$\AD = 2$}{AD = 2}}
-The CRYPTO~2016 specification~\cite{Beierle2016} defines SKINNY-128 $S_8$ as four iterated 2-NOR+2-XOR rounds ($\AD=4$, $8\;\mathrm{NOR}$, $8\;\mathrm{XOR}$). Because $\deg(S_8) = \deg(S_8^{-1}) = 6$, the algebraic minimum multiplicative depth is $\AD = 3$. Prior published $\AD=3$ masking implementations require $10\;\AND$, $31\;\mathrm{XOR}$, and $4\;\mathrm{NOT} = 45$ total gates.
+\subsection{Classical Low-AND-Depth Boolean Circuits at Model-Minimal \texorpdfstring{$\AD = 3$}{AD = 3} and \texorpdfstring{$\AD = 2$}{AD = 2}}
+The Beierle et al.\ (CRYPTO~2016) specification~\cite{Beierle2016} defines SKINNY-128 $S_8$ as four iterated 2-NOR+2-XOR rounds ($\AD=4$, $8\;\mathrm{NOR}$, $8\;\mathrm{XOR}$, $16$ total gates). Because $\deg(S_8) = \deg(S_8^{-1}) = 6$, the algebraic minimum multiplicative depth is $\AD = \lceil \log_2 6 \rceil = 3$.
 
-We discover three exact algebraic absorption identities that collapse the 4-round structure of $S_8$ directly to $\AD=3$ with dramatic linear savings:
+We derive three exact algebraic absorption identities that collapse the 4-round structure of $S_8$ directly to model-minimal $\AD=3$ ($-25\%$ multiplicative depth vs.~\cite{Beierle2016}) at a cost of just $+2$ nonlinear gates ($8\to 10\;\AND$s) and $+3$ XORs ($8\to 11\;\mathrm{XOR}$s):
 \begin{align*}
   y_3 &= x_1 \oplus \bigl((x_0 \oplus x_2) \wedge \neg x_3\bigr) \quad (\AD=1), \\
   y_4 &= x_3 \oplus \bigl(\neg y_6 \wedge (x_5 \oplus y_5)\bigr) \quad (\AD=2), \\
   y_0 &= x_2 \oplus (\neg y_3 \wedge \neg x_7) \oplus \bigl((\neg y_3 \wedge \neg y_2) \wedge \neg y_7\bigr) \quad (\AD=3),
 \end{align*}
-where $y_6 = x_4 \oplus (\neg x_7 \wedge \neg x_6)$, $y_5 = x_0 \oplus (\neg x_3 \wedge \neg x_2)$, $y_2 = x_6 \oplus (\neg x_2 \wedge \neg x_1)$, $y_7 = x_5 \oplus (\neg y_6 \wedge \neg y_5)$, and $y_1 = x_7 \oplus (\neg y_2 \wedge \neg y_7)$. An analogous three-step collapse applies to $S_8^{-1}$ via $v = (x_1 \oplus x_7)\wedge \neg x_2$ and $u = \neg i_{3,0} \wedge \neg i_{4,0}$, and to SKINNY-64 $S_4^{-1}$ ($\AD=4 \to 2$ with \emph{zero} extra $\AND$s) via $x_2 = y_1 \oplus ((y_0 \oplus y_2)\wedge \neg y_3)$ and $x_0 = y_3 \oplus ((y_2 \oplus x_1)\wedge \neg x_2)$.
+where $y_6 = x_4 \oplus (\neg x_7 \wedge \neg x_6)$, $y_5 = x_0 \oplus (\neg x_3 \wedge \neg x_2)$, $y_2 = x_6 \oplus (\neg x_2 \wedge \neg x_1)$, $y_7 = x_5 \oplus (\neg y_6 \wedge \neg y_5)$, and $y_1 = x_7 \oplus (\neg y_2 \wedge \neg y_7)$. An analogous three-step collapse applies to $S_8^{-1}$ via $v = (x_1 \oplus x_7)\wedge \neg x_2$ and $u = \neg i_{3,0} \wedge \neg i_{4,0}$ ($10\;\AND, 10\;\mathrm{XOR}, 10\;\mathrm{NOT} = 30$ total gates, just $+2$ nonlinear gates and $+2$ XORs over the $\AD=4$ specification). Moreover, rewriting every negated product via $(\neg a \wedge \neg b) = (a \wedge b) \oplus (a \mathbin{\mathrm{XNOR}} b)$ with common-subexpression sharing ($d_5 = x_5 \oplus y_5$ for $S_8$; $d_{67} = x_7 \oplus x_6$ for $S_8^{-1}$) eliminates all $\mathrm{NOT}$ gates in \textbf{$37$ total gates} for both $S_8$ and $S_8^{-1}$ (\Cref{fig:masking} and \Cref{tab:masking}).
 
-In Boolean masking, $\mathrm{NOT}$ acts on a single share with zero inter-share gates or randomness, so reducing $\mathrm{XOR}$ gates from $31$ to $11$ ($-64.5\%$) for $S_8$ and $10$ ($-67.7\%$) for $S_8^{-1}$ directly cuts masked area and bitslice instruction count. Moreover, rewriting every negated product via $(\neg a \wedge \neg b) = (a \wedge b) \oplus (a \mathbin{\mathrm{XNOR}} b)$ with common-subexpression sharing ($d_5 = x_5 \oplus y_5$ for $S_8$; $d_{67} = x_7 \oplus x_6$ for $S_8^{-1}$) eliminates all $\mathrm{NOT}$ gates in just \textbf{$37$ total gates} for both $S_8$ and $S_8^{-1}$ (\Cref{fig:masking} and \Cref{tab:masking}).
+For SKINNY-64 $S_4$ ($\AD=4$, $4\;\mathrm{NOR}, 4\;\mathrm{XOR}$ in~\cite{Beierle2016}), prior low-depth Boolean studies (Bilgin et al.~\cite{Bilgin2015}; Rasoolzadeh) noted that 4-bit quadratic-equivalence classes including $S_4$ admit $\AD=2$ with $4$ nonlinear gates. We machine-check in Lean~4 both $S_4$ ($13$ gates: $4\;\AND, 4\;\mathrm{XOR}, 5\;\mathrm{NOT}$) and an explicit absorption collapse for its inverse $S_4^{-1}$ ($14$ gates: $4\;\AND, 6\;\mathrm{XOR}, 4\;\mathrm{NOT}$, via $x_2 = y_1 \oplus ((y_0 \oplus y_2)\wedge \neg y_3)$ and $x_0 = y_3 \oplus ((y_2 \oplus x_1)\wedge \neg x_2)$), together with their $\TD=2$ Gidney quantum circuits.
 
 \begin{figure}[ht]
   \centering
   \includegraphics[width=\textwidth]{fig_skinny_masking_depth.pdf}
-  \caption{Formally verified classical low-$\AD$ masking records (\code{Classical\allowbreak Masking.lean}). (a)~SKINNY-128 $S_8$ and $S_8^{-1}$ at model-minimal $\AD=3$: $-31.1\%$ and $-33.3\%$ total gates ($-64.5\%$ and $-67.7\%$ XORs) in $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ and $-17.8\%$ total gates ($37$ gates, $0\;\mathrm{NOT}$) in $\{\AND,\mathrm{XOR},\mathrm{XNOR}\}$. (b)~Model-minimal $\AD=2$ $\AND$-count collapse for Keccak $\chi_5^{-1}$, ASCON $S^{-1}$ ($10\to 8$, $-20\%$), and SKINNY-64 $S_4, S_4^{-1}$ ($4\;\AND$s collapsed from $\AD=4$ to $\AD=2$).}
+  \caption{Formally verified classical low-$\AD$ Boolean circuits (\code{Classical\allowbreak Masking.lean}) compared against verified primary baselines. (a)~SKINNY-128 $S_8$ and $S_8^{-1}$: cutting multiplicative depth by $-25\%$ ($\AD=4\to 3$) relative to Beierle et al.~\cite{Beierle2016} ($8\;\mathrm{NOR}, 8\;\mathrm{XOR}$) for $+2$ nonlinear gates and $+3/+2$ XORs ($31/30$ gates in $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$; $37$ gates with $0\;\mathrm{NOT}$ in $\{\AND,\mathrm{XOR},\mathrm{XNOR}\}$). (b)~Model-minimal $\AD=2$ nonlinear gate counts for Keccak $\chi_5^{-1}$, ASCON $S^{-1}$ ($10\to 8$, $-20\%$, exhaustively optimal in the affine-factor model), and SKINNY-64 $S_4, S_4^{-1}$ ($4\;\AND$s at $\AD=2$ vs.\ $\AD=4$ specification).}
   \label{fig:masking}
 \end{figure}
 
 \begin{table}[ht]
 \centering
-\caption{All 8 formally verified classical low-$\AD$ masking circuits (\code{Classical\allowbreak Masking.lean}) compared against published baselines.}
+\caption{All 8 formally verified classical low-$\AD$ Boolean circuits (masking-friendly algebraic decompositions, \code{Classical\allowbreak Masking.lean}) compared strictly against verified primary specifications.}
 \label{tab:masking}
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llrrrrrrl@{}}
 \toprule
-Primitive & Gate Basis & $\AD$ & $\AND$ & $\mathrm{XOR}$ & $\mathrm{XNOR}$ & $\mathrm{NOT}$ & Total & Delta vs.\ Published Baseline \\
+Primitive & Gate Basis & $\AD$ & NL & $\mathrm{XOR}$ & $\mathrm{XNOR}$ & $\mathrm{NOT}$ & Total & Comparison vs.\ Primary Baseline \\
 \midrule
-SKINNY-128 $S_8 / S_8^{-1}$ (pub.) & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & 3 & 10 & 31 & 0 & 4 & 45 & Reference $\AD=3$ baseline \\
-\textbf{SKINNY-128 $S_8$}          & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{3} & \textbf{10} & \textbf{11} & 0 & 10 & \textbf{31} & $-20\;\mathrm{XOR}$ ($-64.5\%$), $-31.1\%$ tot. \\
-\textbf{SKINNY-128 $S_8$}          & $\{\AND,\mathrm{XOR},\mathrm{XNOR}\}$ & \textbf{3} & \textbf{10} & 20 & 7 & \textbf{0} & \textbf{37} & $-8$ tot.\ ($-17.8\%$), $0\;\mathrm{NOT}$ \\
-\textbf{SKINNY-128 $S_8^{-1}$}     & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{3} & \textbf{10} & \textbf{10} & 0 & 10 & \textbf{30} & $-21\;\mathrm{XOR}$ ($-67.7\%$), $-33.3\%$ tot. \\
-\textbf{SKINNY-128 $S_8^{-1}$}     & $\{\AND,\mathrm{XOR},\mathrm{XNOR}\}$ & \textbf{3} & \textbf{10} & 19 & 8 & \textbf{0} & \textbf{37} & $-8$ tot.\ ($-17.8\%$), $0\;\mathrm{NOT}$ \\
+SKINNY-128 $S_8$~\cite{Beierle2016} & $\{\mathrm{NOR},\mathrm{XOR}\}$ & 4 & 8 & 8 & 0 & 0 & 16 & CRYPTO~2016 primary spec ($\AD=4$) \\
+\textbf{SKINNY-128 $S_8$}          & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{3} & \textbf{10} & \textbf{11} & 0 & 10 & \textbf{31} & $\AD=4\to 3$ ($-25\%$), $+2$ NL, $+3$ XOR \\
+\textbf{SKINNY-128 $S_8$}          & $\{\AND,\mathrm{XOR},\mathrm{XNOR}\}$ & \textbf{3} & \textbf{10} & 20 & 7 & \textbf{0} & \textbf{37} & $\AD=4\to 3$ ($-25\%$), NOT-free basis \\
+\textbf{SKINNY-128 $S_8^{-1}$}     & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{3} & \textbf{10} & \textbf{10} & 0 & 10 & \textbf{30} & $\AD=4\to 3$ ($-25\%$), $+2$ NL, $+2$ XOR \\
+\textbf{SKINNY-128 $S_8^{-1}$}     & $\{\AND,\mathrm{XOR},\mathrm{XNOR}\}$ & \textbf{3} & \textbf{10} & 19 & 8 & \textbf{0} & \textbf{37} & $\AD=4\to 3$ ($-25\%$), NOT-free basis \\
 \midrule
-\textbf{Keccak $\chi_5^{-1}$}      & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{2} & \textbf{8} & 23 & 0 & 4 & 35 & $-2\;\AND$ ($-20\%$) vs.\ std.\ $10$-$\AND$ \\
-\textbf{ASCON $S^{-1}$}            & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{2} & \textbf{8} & 29 & 0 & 4 & 41 & $-2\;\AND$ ($-20\%$) vs.\ std.\ $10$-$\AND$ \\
-\textbf{SKINNY-64 $S_4$}           & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{2} & \textbf{4} & 4 & 0 & 5 & 13 & $\AD=4 \to 2$ with $0$ extra $\AND$s \\
-\textbf{SKINNY-64 $S_4^{-1}$}      & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{2} & \textbf{4} & 6 & 0 & 4 & 14 & $\AD=4 \to 2$ with $0$ extra $\AND$s \\
+\textbf{Keccak $\chi_5^{-1}$}      & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{2} & \textbf{8} & 23 & 0 & 4 & 35 & $-2\;\AND$ ($-20\%$) vs.\ std.\ $10$-$\AND$ cyclic \\
+\textbf{ASCON $S^{-1}$}            & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{2} & \textbf{8} & 29 & 0 & 4 & 41 & $-2\;\AND$ ($-20\%$) vs.\ std.\ $10$-$\AND$ cyclic \\
+\textbf{SKINNY-64 $S_4$}           & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{2} & \textbf{4} & 4 & 0 & 5 & 13 & $\AD=4\to 2$ ($-50\%$, $0$ extra NL; cf.~\cite{Bilgin2015}) \\
+\textbf{SKINNY-64 $S_4^{-1}$}      & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & \textbf{2} & \textbf{4} & 6 & 0 & 4 & 14 & $\AD=4\to 2$ ($-50\%$, $0$ extra NL) \\
 \bottomrule
 \end{tabular}
 }
@@ -249,7 +249,7 @@ SKINNY-128 $S_8 / S_8^{-1}$ (pub.) & $\{\AND,\mathrm{XOR},\mathrm{NOT}\}$ & 3 & 
 Translating our algebraic depth collapse and the 4-round structure into executable OpenQASM~2.0 yields five formally verified quantum circuits for SKINNY (\Cref{fig:quantum-frontier} and \Cref{tab:all-quantum}):
 \begin{itemize}
   \item \textbf{Model-Minimal $T$-Depth-3 SKINNY-128 $S_8$ (\code{skinny128\ub s8\ub gidney\ub c1\ub td3\ub 10and}):} Strict \textbf{$\TD=3$} ($-25\%$ shallower than 4-round $\TD=4$), $T=40$ ($10\;\AND$s), $\WCT=24$, $\TD\times\WCT=72$, $2$ inline measurement $\ANDdg$s.
-  \item \textbf{True In-Place Clifford+$T$ Unitary SKINNY-128 $S_8$ (\code{skinny128\ub s8\ub inplace\ub w12\ub gidney\ub td4}):} Computes $\ket{x,0^4}\mapsto\ket{P(S_8(x)),0^4}$ ($P=[2,7,6,1,3,0,4,5]$) using only \textbf{$\WCT=12$} ($8$ state $+$ $2$ temp targets $+$ $2$ parallel $\TD=1$ auxiliaries), \textbf{$T=32$}, \textbf{$\TD=4$}, \textbf{$\TD\times\WCT=48$}, and $8$ inline measurement $\ANDdg$ uncomputations---achieving the tightest known in-place Clifford+$T$ space--time volume for $S_8$ with zero garbage.
+  \item \textbf{True In-Place Clifford+$T$ Unitary SKINNY-128 $S_8$ (\code{skinny128\ub s8\ub inplace\ub w12\ub gidney\ub td4}):} Computes $\ket{x,0^4}\mapsto\ket{P(S_8(x)),0^4}$ ($P=[2,7,6,1,3,0,4,5]$) using only \textbf{$\WCT=12$} ($8$ state $+$ $2$ temp targets $+$ $2$ parallel $\TD=1$ auxiliaries), \textbf{$T=32$}, \textbf{$\TD=4$}, \textbf{$\TD\times\WCT=48$}, and $8$ inline measurement $\ANDdg$ uncomputations---achieving a highly compact in-place Clifford+$T$ space--time volume for $S_8$ with zero garbage.
   \item \textbf{Canonical In-Place $W=8$ NCT (\code{skinny128\ub s8\ub inplace\ub w8\ub nct}):} $8\;\Toff$, $\TD=4$, $0\;\CNOT$, $0$ ancillas ($\TD\times W=32$), matching~\cite{Bijwe2020}.
   \item \textbf{SKINNY-64 $S_4$ and $S_4^{-1}$ at Model-Minimal $\TD=2$:} $T=16$ ($4\;\AND$s), $\TD=2$, $\WCT=11$ ($\TD\times\WCT=22$) for $S_4$ and $\WCT=12$ ($\TD\times\WCT=24$) for $S_4^{-1}$.
 \end{itemize}
@@ -263,40 +263,40 @@ Translating our algebraic depth collapse and the 4-round structure into executab
 
 \begin{table}[ht]
 \centering
-\caption{Complete catalog of all 16 formally verified executable OpenQASM~2.0 quantum circuits (\code{qasm/*.qasm}, \code{data/*.json}, \code{NistQuantum/Records/*.lean}).}
+\caption{Complete catalog of all 16 formally verified executable OpenQASM~2.0 quantum circuits (\code{qasm/*.qasm}, \code{data/*.json}, \code{NistQuantum/Records/*.lean}), including all three formally certified DAG depth conventions $D_{\mathrm{log}}/D_{\mathrm{par}}/D_{\mathrm{Qiskit}}$ (\Cref{sec:lean}).}
 \label{tab:all-quantum}
 \scriptsize
 \renewcommand{\code}[1]{{\normalfont\texttt{#1}}}
-\setlength{\tabcolsep}{3.2pt}
+\setlength{\tabcolsep}{2.8pt}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}rlclrrrrrrrr@{}}
+\begin{tabular}{@{}rlclrrrrrrrrr@{}}
 \toprule
-\# & Circuit (\code{qasm/*.qasm}) & Primitive & Model & $W$ & $T$ & $\TD$ & $\Toff$ & $\CNOT$ & $X$ & Meas & $\TD{\times}W$ \\
+\# & Circuit (\code{qasm/*.qasm}) & Primitive & Model & $W$ & $T$ & $\TD$ & $\Toff$ & $\CNOT$ & $X$ & Meas & $\TD{\times}W$ & $D_{\mathrm{log}}/D_{\mathrm{par}}/D_{\mathrm{Qiskit}}$ \\
 \midrule
-1  & \code{ascon\ub linear\ub 320\ub min\ub cnot}           & ASCON $\Sigma_0\dots\Sigma_4$ & In-place CNOT   & 320 & 0  & 0 & 0 & \textbf{1,065} & 0  & 0 & $d{=}66$ \\
-2  & \code{ascon\ub linear\ub 320\ub min\ub depth}          & ASCON $\Sigma_0\dots\Sigma_4$ & In-place CNOT   & 320 & 0  & 0 & 0 & \textbf{1,163} & 0  & 0 & $\mathbf{d{=}24}$ \\
-3  & \code{ascon\ub linear\ub 320\ub strict\ub id}          & ASCON $\Sigma_0\dots\Sigma_4$ & Strict $P{=}I$  & 320 & 0  & 0 & 0 & \textbf{1,367} & 0  & 0 & $d{=}55$ \\
+1  & \code{ascon\ub linear\ub 320\ub min\ub cnot}           & ASCON $\Sigma_0\dots\Sigma_4$ & In-place CNOT   & 320 & 0  & 0 & 0 & \textbf{1,065} & 0  & 0 & --- & $66/66/66$ \\
+2  & \code{ascon\ub linear\ub 320\ub min\ub depth}          & ASCON $\Sigma_0\dots\Sigma_4$ & In-place CNOT   & 320 & 0  & 0 & 0 & \textbf{1,163} & 0  & 0 & --- & $\mathbf{24/24/24}$ \\
+3  & \code{ascon\ub linear\ub 320\ub strict\ub id}          & ASCON $\Sigma_0\dots\Sigma_4$ & Strict $P{=}I$  & 320 & 0  & 0 & 0 & \textbf{1,367} & 0  & 0 & --- & $55/55/55$ \\
 \midrule
-4  & \texttt{keccak\_chi5\_inv\_gidney\_c1\_td2\_8and} & Keccak $\chi_5^{-1}$          & Gidney $C_1$    & 24  & \textbf{32} & \textbf{2} & 0 & 176 & 10 & 3 & 48 \\
-5  & \code{ascon\ub sinv\ub gidney\ub c1\ub td2\ub 8and}      & ASCON $S^{-1}$                & Gidney $C_1$    & 24  & \textbf{32} & \textbf{2} & 0 & 185 & 12 & 3 & 48 \\
-6  & \code{keccak\ub chi5\ub inplace\ub w5\ub nct}          & Keccak $\chi_5$               & In-place NCT    & 5   & 0  & 7 & 7 & 0   & 12 & 0 & 35 \\
-7  & \code{ascon\ub s\ub inplace\ub w5\ub nct}              & ASCON $S$                     & In-place NCT    & 5   & 0  & 7 & 7 & 6   & 13 & 0 & 35 \\
-8  & \code{keccak\ub chi5\ub gidney\ub c1\ub td1}           & Keccak $\chi_5$               & Gidney $C_1$    & 20  & 20 & \textbf{1} & 0 & 65  & 10 & 0 & 20 \\
-9  & \code{keccak\ub chi5\ub gidney\ub c1\ub w12\ub td3}      & Keccak $\chi_5$               & Gidney $C_1$    & 12  & 20 & 3 & 0 & 55  & 10 & 0 & 36 \\
-10 & \code{ascon\ub s\ub gidney\ub c1\ub td1}               & ASCON $S$                     & Gidney $C_1$    & 20  & 20 & \textbf{1} & 0 & 74  & 11 & 0 & 20 \\
-11 & \code{ascon\ub s\ub gidney\ub c1\ub w12\ub td3}          & ASCON $S$                     & Gidney $C_1$    & 12  & 20 & 3 & 0 & 64  & 11 & 0 & 36 \\
+4  & \texttt{keccak\_chi5\_inv\_gidney\_c1\_td2\_8and} & Keccak $\chi_5^{-1}$          & Gidney $C_1$    & 24  & \textbf{32} & \textbf{2} & 0 & 176 & 10 & 3 & 48 & $55/59/61$ \\
+5  & \code{ascon\ub sinv\ub gidney\ub c1\ub td2\ub 8and}      & ASCON $S^{-1}$                & Gidney $C_1$    & 24  & \textbf{32} & \textbf{2} & 0 & 185 & 12 & 3 & 48 & $59/63/65$ \\
+6  & \code{keccak\ub chi5\ub inplace\ub w5\ub nct}          & Keccak $\chi_5$               & In-place NCT    & 5   & 0  & 7 & 7 & 0   & 12 & 0 & 35 & $11/11/11$ \\
+7  & \code{ascon\ub s\ub inplace\ub w5\ub nct}              & ASCON $S$                     & In-place NCT    & 5   & 0  & 7 & 7 & 6   & 13 & 0 & 35 & $14/14/14$ \\
+8  & \code{keccak\ub chi5\ub gidney\ub c1\ub td1}           & Keccak $\chi_5$               & Gidney $C_1$    & 20  & 20 & \textbf{1} & 0 & 65  & 10 & 0 & 20 & $16/16/16$ \\
+9  & \code{keccak\ub chi5\ub gidney\ub c1\ub w12\ub td3}      & Keccak $\chi_5$               & Gidney $C_1$    & 12  & 20 & 3 & 0 & 55  & 10 & 0 & 36 & $37/37/37$ \\
+10 & \code{ascon\ub s\ub gidney\ub c1\ub td1}               & ASCON $S$                     & Gidney $C_1$    & 20  & 20 & \textbf{1} & 0 & 74  & 11 & 0 & 20 & $20/20/20$ \\
+11 & \code{ascon\ub s\ub gidney\ub c1\ub w12\ub td3}          & ASCON $S$                     & Gidney $C_1$    & 12  & 20 & 3 & 0 & 64  & 11 & 0 & 36 & $39/39/39$ \\
 \midrule
-12 & \code{skinny128\ub s8\ub gidney\ub c1\ub td3\ub 10and}   & SKINNY-128 $S_8$              & Gidney $C_1$    & 24  & \textbf{40} & \textbf{3} & 0 & 123 & 28 & 2 & 72 \\
-13 & \code{skinny128\ub s8\ub inplace\ub w12\ub gidney\ub td4}& SKINNY-128 $S_8$              & In-place Gidney & \textbf{12} & \textbf{32} & \textbf{4} & 0 & 88  & 32 & 8 & \textbf{48} \\
-14 & \code{skinny128\ub s8\ub inplace\ub w8\ub nct}         & SKINNY-128 $S_8$              & In-place NCT    & 8   & 0  & 4 & 8 & 0   & 32 & 0 & 32 \\
-15 & \code{skinny64\ub s4\ub gidney\ub c1\ub td2}           & SKINNY-64 $S_4$               & Gidney $C_1$    & 11  & 16 & \textbf{2} & 0 & 48  & 14 & 0 & 22 \\
-16 & \code{skinny64\ub s4\ub inv\ub gidney\ub c1\ub td2}      & SKINNY-64 $S_4^{-1}$          & Gidney $C_1$    & 12  & 16 & \textbf{2} & 0 & 56  & 12 & 0 & 24 \\
+12 & \code{skinny128\ub s8\ub gidney\ub c1\ub td3\ub 10and}   & SKINNY-128 $S_8$              & Gidney $C_1$    & 24  & \textbf{40} & \textbf{3} & 0 & 123 & 28 & 2 & 72 & $48/51/53$ \\
+13 & \code{skinny128\ub s8\ub inplace\ub w12\ub gidney\ub td4}& SKINNY-128 $S_8$              & In-place Gidney & \textbf{12} & \textbf{32} & \textbf{4} & 0 & 88  & 32 & 8 & \textbf{48} & $72/81/89$ \\
+14 & \code{skinny128\ub s8\ub inplace\ub w8\ub nct}         & SKINNY-128 $S_8$              & In-place NCT    & 8   & 0  & 4 & 8 & 0   & 32 & 0 & 32 & $11/11/11$ \\
+15 & \code{skinny64\ub s4\ub gidney\ub c1\ub td2}           & SKINNY-64 $S_4$               & Gidney $C_1$    & 11  & 16 & \textbf{2} & 0 & 48  & 14 & 0 & 22 & $30/30/30$ \\
+16 & \code{skinny64\ub s4\ub inv\ub gidney\ub c1\ub td2}      & SKINNY-64 $S_4^{-1}$          & Gidney $C_1$    & 12  & 16 & \textbf{2} & 0 & 56  & 12 & 0 & 24 & $30/30/30$ \\
 \bottomrule
 \end{tabular}
 }
 \end{table}
 
-\section{Pure-Kernel Lean~4.37.0 Quantum Semantics and Width-Unbounded Lower Bounds}\label{sec:lean}
+\section{Pure-Kernel Lean~4.37.0 Quantum Semantics, Dynamic Depths, and Lower Bounds}\label{sec:lean}
 
 The entire formal library under \code{NistQuantum/} compiles cleanly under Lean~4.37.0 (\code{leanprover/\allowbreak lean4:v4.37.0}) with \textbf{zero Mathlib}, zero \code{sorry}, zero \code{admit}, zero \code{axiom}, zero \code{native\ub decide}, zero \code{maxHeartbeats} or \code{maxRecDepth} overrides, and zero compiler warnings.
 
@@ -313,6 +313,15 @@ For every $W \in \mathbb{N}$, pairwise distinct wires $< W$, and arbitrary compl
 \end{enumerate}
 \end{theorem}
 
+\subsection{Explicit Dynamic-Circuit and Qiskit-Matching OpenQASM DAG Depths}
+In OpenQASM~2.0 dynamic circuits containing measurement-based $\ANDdg$ uncomputations (\code{h q[t]; measure q[t] -> m[0]; if (m == 1) x q[t]; if (m == 1) cz q[a],q[b];}), total gate depth depends on how classical-register dependencies on the shared register \code{creg m[1]} are scheduled. To eliminate any convention ambiguity, \code{NistQuantum/QCircuit.lean} formally defines and \code{NistQuantum/Main.lean} proves (\code{*\ub dynamic\ub depth}, all 13 audited in \code{Audit.lean}) all three DAG depth conventions alongside strict $T$-depth invariance (\code{tDepthDynamic = tDepth}):
+\begin{enumerate}
+  \item \textbf{Qubit-only logical depth ($D_{\mathrm{log}}$, \code{QCircuit.fullDepth}):} Expands every \code{gidneyAnd} to its 17 primitive gates while treating each \code{gidneyAndDg} without classical-register coupling ($55, 59, 48, 72$ on the four measurement-using circuits in \Cref{tab:all-quantum}).
+  \item \textbf{Parallel dynamic-circuit DAG depth ($D_{\mathrm{par}}$, \code{QCircuit.dynamicDepthParallel}):} Tracks read-after-write and write-after-read dependencies on \code{creg m[1]} while allowing \code{if (m == 1) x q[t]} and \code{if (m == 1) cz q[a],q[b]} to execute in parallel on disjoint qubits after \code{measure} ($59, 63, 51, 81$).
+  \item \textbf{Qiskit-matching serialized DAG depth ($D_{\mathrm{Qiskit}}$, \code{qasmQiskitDepth}):} Serializes every instruction touching \code{creg m[1]} (\code{measure}, \code{if x}, \code{if cz}), matching Qiskit~2.6.3 \code{QuantumCircuit.\allowbreak depth()} identically across all 16 circuits ($61, 65, 53, 89$).
+\end{enumerate}
+Crucially, $T$-depth is strictly invariant across all three conventions (\code{tDepthDynamic = tDepth} proved in Lean~4 for all 13 nonlinear circuits). All three metrics represent \emph{abstract OpenQASM DAG depths}, not physical hardware wall-clock durations (which depend on architecture-specific magic-state distillation factories, surface-code cycle times, and classical decoding latencies).
+
 \subsection{Boolean M\"obius Inversion and Width-Unbounded Depth Lower Bounds}
 In \code{NistQuantum/LowerBounds.lean}, we formalize the Boolean M\"obius transform (\code{anfCoeff}), prove M\"obius inversion (\code{mobius\ub inversion}) and the product degree law $\deg(f\cdot g)\le\deg(f)+\deg(g)$ (\code{hasDegAtMost\ub and}), certify the exact algebraic degree of all 8 S-boxes (\Cref{tab:standards}), and prove the inductive invariant $\deg(\mathrm{wire}_q)\le 2^{\mathrm{evalDepthList}(gs,0,q)}$ over arbitrary width $W \in \mathbb{N}$ (no upper cap on $W$).
 
@@ -326,23 +335,26 @@ For \emph{any} width $W \ge n$ (arbitrary unlimited ancillas!), any output wire 
 In particular, our certified Gidney $C_1$ circuits for $\chi_5$, $S_{\mathrm{ASCON}}$ ($\TD=1$), $\chi_5^{-1}$, $S_{\mathrm{ASCON}}^{-1}$, $S_4$, $S_4^{-1}$ ($\TD=2$), and $S_8$ ($\TD=3$) all attain the exact width-unbounded model lower bound.
 \end{theorem}
 
-\section{Scope of Formal Certification vs.\ Global Optimality}\label{sec:scope}
+\section{Scope of Formal Certification vs.\ Physical Security and Global Optimality}\label{sec:scope}
 
 To prevent overclaiming, we distinguish four strictly separated epistemic levels in this work:
 \begin{enumerate}
-  \item \textbf{Machine-checked constructive upper bounds (Lean~4.37.0 pure kernel):} Functional correctness, strict $\ket{0}$-target/auxiliary preconditions, exact gate counts and depths, exact $2^{64}$-input linearity for all three 320-qubit ASCON linear layers, exact $\Z[\omega][1/2]$ superposition semantics, and Born-rule $P(m)=1/2$ invariance are \emph{formally proved} across all 16 quantum and 8 classical circuits (\code{NistQuantum/Audit.lean}: 100/100 theorems strictly standard axioms).
+  \item \textbf{Machine-checked constructive upper bounds (Lean~4.37.0 pure kernel):} Functional correctness, strict $\ket{0}$-target/auxiliary preconditions, exact gate counts and all three OpenQASM DAG depth conventions ($D_{\mathrm{log}}, D_{\mathrm{par}}, D_{\mathrm{Qiskit}}$) plus $\TD$ invariance, exact $2^{64}$-input linearity for all three 320-qubit ASCON linear layers, exact $\Z[\omega][1/2]$ superposition semantics, and Born-rule $P(m)=1/2$ invariance are \emph{formally proved} across all 16 quantum and 8 classical circuits (\code{NistQuantum/Audit.lean}: 113/113 theorems strictly standard axioms).
   \item \textbf{Machine-checked width-unbounded model lower bounds (Lean~4.37.0 pure kernel):} \Cref{thm:lower-bounds} proves exact multiplicative/Gidney-$\AND$ depth lower bounds over arbitrary ancilla count $W$ within the $\{X,\CNOT,\Toff,\code{gidneyAnd},\code{gidneyAndDg}\}$ gate model.
-  \item \textbf{Computer-assisted exhaustive search bounds in restricted synthesis models:} \Cref{prop:chi5inv-opt} (7-$\AND$ impossibility for $\chi_5^{-1}$ in the affine-factor Layer-2 model) and our $\le 6$-Toffoli impossibility for $0$-$\CNOT$ polarity-CCX $W=5$ $\chi_5$ are exact exhaustive computations within their stated models, rather than Lean-kernel proofs.
+  \item \textbf{Reproducible exhaustive search bounds in restricted synthesis models (\code{c99/\allowbreak verify\ub exhaustive\ub bounds.c}):} \Cref{prop:chi5inv-opt} (7-$\AND$ impossibility for $\chi_5^{-1}$ in the affine-factor Layer-2 model: $11{,}935$ pairs $\to 0$, $608{,}685$ triples $\to 25$) and our $\le 6$-Toffoli impossibility for $0$-$\CNOT$ polarity-CCX $W=5$ $\chi_5$ ($732{,}261$ depth-$\le 3$ states $\times 120$ wire permutations $\to 0$) are exact exhaustive C99 computations reproduced automatically in CI within their stated models, rather than Lean-kernel proofs.
   \item \textbf{Open global optimality questions:} Global optimality over arbitrary unconstrained Clifford+$T$ decompositions (e.g., non-$\AND$-gadget phase-polynomial synthesis, arbitrary magic-state distillation protocols, or arbitrary measurement-adaptive Clifford+$T$ circuits outside the Gidney $\AND/\ANDdg$ basis), as well as global CNOT-count optimality over all of $\mathrm{GL}_{64}(\F_2)$ for ASCON $\Sigma_0\dots\Sigma_4$, are \emph{not} claimed and remain open.
 \end{enumerate}
 
+\noindent\textbf{Side-Channel and Hardware-Latency Scope.}
+Formal verification of functional equivalence and multiplicative depth $\AD$ does not by itself establish physical side-channel security (such as $d$-th order probing or glitch-extended PINI security), which depends on the concrete Boolean sharing scheme, fresh randomness placement, and hardware implementation. Likewise, the reported quantum DAG depths ($D_{\mathrm{log}}, D_{\mathrm{par}}, D_{\mathrm{Qiskit}}$) and $T$-depths measure abstract circuit structure rather than physical fault-tolerant wall-clock runtime.
+
 \section{Four-Way Genuinely Decoupled Zero-Float Verification}\label{sec:verifiers}
 
-To eliminate single-parser or single-format bias, every artifact is independently re-verified by four decoupled chains reading distinct source formats, each deriving ASCON, Keccak, SKINNY-128, and SKINNY-64 algebraically from scratch with zero floating-point arithmetic:
+To eliminate single-parser or single-format bias, every artifact is independently re-verified by four decoupled chains reading distinct source formats, each deriving ASCON, Keccak, SKINNY-128, and SKINNY-64 algebraically from scratch with zero floating-point arithmetic (\Cref{tab:verifiers}), complemented by our standalone C99 exhaustive-bounds reproducer (\code{c99/verify\ub exhaustive\ub bounds.c}, $<0.5\,\mathrm{s}$ in \code{-O2}).
 
 \begin{table}[ht]
 \centering
-\caption{Summary of the four genuinely decoupled zero-float verification chains (all automated in CI).}
+\caption{Summary of the four genuinely decoupled zero-float verification chains plus automated negative testing and exhaustive-bounds reproduction (all run in CI).}
 \label{tab:verifiers}
 \footnotesize
 \renewcommand{\code}[1]{{\normalfont\texttt{#1}}}
@@ -351,17 +363,17 @@ To eliminate single-parser or single-format bias, every artifact is independentl
 \toprule
 Chain & Implementation & Primary Input Parsed & Independent Guarantees Checked \\
 \midrule
-1 & Lean~4.37.0 (\code{NistQuantum/}) & \code{.lean} (pure kernel) & 100 theorems, standard axioms, $\Z[\omega][1/2]$, $\forall x \in \F_2^{64}$, LBs \\
-2 & Julia (\code{verify\ub nist\ub quantum.jl}) & \code{Records/*.lean} (0 JSON) & 16 quantum + 8 classical circuits, $320{\times}320\;\F_2$, metrics \\
-3 & Strict C99 (\code{-std=c99 -Werror}) & \code{qasm/*.qasm} (0 JSON) & Dynamic 64-bit $\Z[\omega][1/2]$ \code{gidney\ub and\ub td1} \& meas blocks, 16/16 \\
-4 & Python~3 (\code{verify\ub nist\ub quantum.py}) & \code{data/*.json} + manifests & SHA-256 (33 files), 3-way sync, sparse $\Z[\omega][1/2]$ entangled checks \\
+1 & Lean~4.37.0 (\code{NistQuantum/}) & \code{.lean} (pure kernel) & 113 theorems, standard axioms, $\Z[\omega][1/2]$, $\forall x \in \F_2^{64}$, 3 DAG depths, LBs \\
+2 & Julia (\code{verify\ub nist\ub quantum.jl}) & \code{Records/*.lean} (0 JSON) & 16 quantum + 8 classical circuits, $320{\times}320\;\F_2$, all 3 DAG depths \\
+3 & Strict C99 (\code{-std=c99 -Werror}) & \code{qasm/*.qasm} (0 JSON) & Strict OpenQASM~2.0 parser, 64-bit $\Z[\omega][1/2]$ gadgets, 3 DAG depths, 8/8 neg.\ tests \\
+4 & Python~3 (\code{verify\ub nist\ub quantum.py}) & \code{data/*.json} + manifests & SHA-256 (33 files), 3-way sync, 3 DAG depths, sparse $\Z[\omega][1/2]$ checks \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-In addition, negative tamper tests on temporary copies of \code{qasm/*.qasm} confirm that the strict C99 verifier rejects (i)~any injected stubbed \code{gate gidney\ub and\ub dg}, (ii)~a single corrupted $T^\dagger \to T$ gate inside \code{gate gidney\ub and\ub td1}, and (iii)~a single flipped $\CNOT$ control wire inside a circuit body.
+In addition, the CI \code{c99} job runs an automated 8-case negative OpenQASM~2.0 test suite (\code{python/test\ub c99\ub negative.py}) on temporary mutated copies of real \code{qasm/*.qasm} files, confirming that the strict C99 parser rejects: (1)~out-of-bounds classical register index (\code{measure q[t] -> m[1];} under \code{creg m[1];}), (2)~undeclared classical register name (\code{c[0]}), (3)~out-of-range classical comparison (\code{if (m == 2)}), (4)~out-of-bounds qubit index (\code{x q[999];}), (5)~injected stubbed \code{gate gidney\ub and\ub dg}, (6)~corrupted $T^\dagger \to T$ inside \code{gate gidney\ub and\ub td1}, (7)~flipped $\CNOT$ control wire, and (8)~unrecognized statement (\code{bogus q[0];}).
 
-\begin{thebibliography}{10}
+\begin{thebibliography}{11}
 
 \bibitem{Beierle2016}
 C.~Beierle, J.~Jean, S.~K\"olbl, G.~Leander, A.~Moradi, T.~Peyrin, Y.~Sasaki, P.~Sasdrich, and S.~M.~Sim,

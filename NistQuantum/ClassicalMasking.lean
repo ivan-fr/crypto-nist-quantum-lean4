@@ -1,14 +1,19 @@
 import NistQuantum.Standards
 
 /-!
-# Pure-Kernel Formalization of Classical Low-AND-Depth Masking Circuits
+# Pure-Kernel Formalization of Classical Low-AND-Depth Boolean Circuits
+  (Masking-Friendly Algebraic Decompositions)
 
 Certifies exact functional equivalence (`∀ x : BitVec n`), strict DAG well-formedness,
 and exact multiplicative depth (`AD`) and gate counts (`AND`, `XOR`, `XNOR`, `NOT`, total)
-for all 8 classical low-AD masking records across SKINNY-128 (`S₈`, `S₈⁻¹` in both
+for all 8 classical low-AND-depth Boolean circuits across SKINNY-128 (`S₈`, `S₈⁻¹` in both
 `{AND, XOR, NOT}` and NOT-free `{AND, XOR, XNOR}` bases at `AD = 3`), NIST FIPS 202
 Keccak `χ₅⁻¹` (`8 AND`, `AD = 2`), NIST SP 800-232 ASCON `S⁻¹` (`8 AND`, `AD = 2`),
 and SKINNY-64 (`S₄`, `S₄⁻¹`, `4 AND`, `AD = 2`).
+
+Note: Formal verification of functional equivalence and multiplicative depth `AD` certifies
+algebraic circuit structure only, not physical side-channel resistance (which depends on the
+concrete Boolean sharing scheme, fresh randomness placement, and glitch-extended probing model).
 -/
 
 namespace NistQuantum

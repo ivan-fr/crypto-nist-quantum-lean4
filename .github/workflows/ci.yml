@@ -1,4 +1,4 @@
-name: Verify NIST SP 800-232 ASCON, FIPS 202 Keccak & SKINNY Quantum Circuits (v1.0.0)
+name: Verify NIST SP 800-232 ASCON, FIPS 202 Keccak & SKINNY Quantum Circuits (v1.1.0)
 
 on:
   push:
@@ -19,14 +19,23 @@ jobs:
         run: python3 python/verify_nist_quantum.py
 
   c99:
-    name: Verifier 2 (Strict C99 <- executable qasm/*.qasm + dynamic Z[omega][1/2], -Wall -Wextra -Werror)
+    name: Verifier 2 (Strict C99 <- qasm/*.qasm + 8-case negative suite + exhaustive bounds, -Werror)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Compile strict C99 and verify all 16 OpenQASM 2.0 circuits directly
         run: |
           gcc -std=c99 -O2 -Wall -Wextra -Werror -o c99/verify_nist_quantum c99/verify_nist_quantum.c
           ./c99/verify_nist_quantum
+      - name: Run automated 8-case C99 OpenQASM 2.0 negative test suite
+        run: python3 python/test_c99_negative.py
+      - name: Compile and run standalone C99 exhaustive-bounds reproducer
+        run: |
+          gcc -std=c99 -O2 -Wall -Wextra -Werror -o c99/verify_exhaustive_bounds c99/verify_exhaustive_bounds.c
+          ./c99/verify_exhaustive_bounds
 
   julia:
     name: Verifier 3 (Pure Julia stdlib <- NistQuantum/Records/*.lean & ClassicalMasking.lean, zero JSON)
@@ -40,7 +49,7 @@ jobs:
         run: julia --startup-file=no julia/verify_nist_quantum.jl
 
   lean:
-    name: Pure-Kernel Lean 4.37.0 Proof & 100-Theorem Axiom Audit
+    name: Pure-Kernel Lean 4.37.0 Proof & 113-Theorem Axiom Audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,7 +60,7 @@ jobs:
           "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
       - name: Build pure-kernel Lean 4.37.0 proof library
         run: lake build
-      - name: Verify #print axioms (100 audited theorems, strictly standard Lean axioms)
+      - name: Verify #print axioms (113 audited theorems, strictly standard Lean axioms)
         run: |
           lake env lean NistQuantum/Audit.lean | tee /tmp/axioms.txt
           python3 - <<'PYEOF'
@@ -63,13 +72,13 @@ jobs:
               out,
               flags=re.S,
           )
-          assert len(entries) == 100, f"Expected 100 audited theorems, got {len(entries)}"
+          assert len(entries) == 113, f"Expected 113 audited theorems, got {len(entries)}"
           for name, raw in entries:
               axs = {a.strip() for a in raw.split(",") if a.strip()}
               if not axs.issubset(allowed):
                   print(f"ERROR: Non-standard axiom in {name}: {axs - allowed}")
                   sys.exit(1)
-          print(f"[PASS] All {len(entries)}/100 audited theorems depend strictly on standard Lean 4.37.0 axioms.")
+          print(f"[PASS] All {len(entries)}/113 audited theorems depend strictly on standard Lean 4.37.0 axioms.")
           PYEOF
       - name: Nested-comment-aware forbidden-token scan
         run: |

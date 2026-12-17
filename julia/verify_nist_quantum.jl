@@ -129,9 +129,32 @@ function parse_lean_qcircuit(path::String)
     return width, gates
 end
 
+function step_cx!(dp::Vector{Int}, u::Int, v::Int)
+    d = max(dp[u + 1], dp[v + 1]) + 1
+    dp[u + 1] = d
+    dp[v + 1] = d
+end
+
+function expand_gidney_and_depth!(dp::Vector{Int}, a::Int, b::Int, t::Int, aux::Int)
+    dp[t + 1] += 1
+    step_cx!(dp, t, aux)
+    step_cx!(dp, a, t)
+    step_cx!(dp, b, t)
+    step_cx!(dp, t, a)
+    step_cx!(dp, t, b)
+    dp[aux + 1] += 1; dp[a + 1] += 1; dp[b + 1] += 1; dp[t + 1] += 1
+    step_cx!(dp, t, a)
+    step_cx!(dp, t, b)
+    step_cx!(dp, b, t)
+    step_cx!(dp, a, t)
+    step_cx!(dp, t, aux)
+    dp[t + 1] += 2
+end
+
 function verify_qcircuit(fname::String, n_in::Int, tbl::Vector{Int}, in_place::Bool,
                          out_perm::Union{Nothing, Vector{Int}},
-                         exp_w::Int, exp_t::Int, exp_td::Int, exp_toff::Int, exp_cnot::Int, exp_meas::Int)
+                         exp_w::Int, exp_t::Int, exp_td::Int, exp_toff::Int, exp_cnot::Int, exp_meas::Int,
+                         exp_dlog::Int, exp_dpar::Int, exp_dqk::Int)
     width, gates = parse_lean_qcircuit(joinpath(LEAN_RECS_DIR, fname))
     @assert width == exp_w "$fname: width $width != $exp_w"
     n_pts = 1 << n_in
@@ -182,33 +205,82 @@ function verify_qcircuit(fname::String, n_in::Int, tbl::Vector{Int}, in_place::B
         @assert st == exp_st "$fname: state mismatch at x=$x: got $st, expected $exp_st"
     end
 
-    # Exact metrics
+    # Exact metrics across all three DAG depth conventions + T-depth invariance
     tw = zeros(Int, width)
+    tw_dyn = zeros(Int, width)
+    ctd = 0
     toffw = zeros(Int, width)
+    d_log = zeros(Int, width)
+    d_par = zeros(Int, width); c_read = 0
+    d_qk  = zeros(Int, width); c_qk = 0
     t_cnt = 0; toff_cnt = 0; cnot_cnt = 0; meas_cnt = 0
     for g in gates
-        if g.op == :cnot
+        if g.op == :x
+            d_log[g.a + 1] += 1
+            d_par[g.a + 1] += 1
+            d_qk[g.a + 1]  += 1
+        elseif g.op == :cnot
             cnot_cnt += 1
             d = max(tw[g.a + 1], tw[g.b + 1]); tw[g.a + 1] = d; tw[g.b + 1] = d
+            d2 = max(tw_dyn[g.a + 1], tw_dyn[g.b + 1]); tw_dyn[g.a + 1] = d2; tw_dyn[g.b + 1] = d2
             td = max(toffw[g.a + 1], toffw[g.b + 1]); toffw[g.a + 1] = td; toffw[g.b + 1] = td
+            step_cx!(d_log, g.a, g.b)
+            step_cx!(d_par, g.a, g.b)
+            step_cx!(d_qk,  g.a, g.b)
         elseif g.op == :toffoli
             toff_cnt += 1
             td = max(toffw[g.a + 1], toffw[g.b + 1], toffw[g.c + 1]) + 1
             toffw[g.a + 1] = td; toffw[g.b + 1] = td; toffw[g.c + 1] = td
+            for arr in (d_log, d_par, d_qk)
+                m = max(arr[g.a + 1], arr[g.b + 1], arr[g.c + 1]) + 1
+                arr[g.a + 1] = m; arr[g.b + 1] = m; arr[g.c + 1] = m
+            end
         elseif g.op == :gidneyAnd
             t_cnt += 4
             cnot_cnt += 10
             d = max(tw[g.a + 1], tw[g.b + 1], tw[g.c + 1], tw[g.d + 1]) + 1
             tw[g.a + 1] = d; tw[g.b + 1] = d; tw[g.c + 1] = d; tw[g.d + 1] = d
+            d2 = max(tw_dyn[g.a + 1], tw_dyn[g.b + 1], tw_dyn[g.c + 1], tw_dyn[g.d + 1]) + 1
+            tw_dyn[g.a + 1] = d2; tw_dyn[g.b + 1] = d2; tw_dyn[g.c + 1] = d2; tw_dyn[g.d + 1] = d2
+            expand_gidney_and_depth!(d_log, g.a, g.b, g.c, g.d)
+            expand_gidney_and_depth!(d_par, g.a, g.b, g.c, g.d)
+            expand_gidney_and_depth!(d_qk,  g.a, g.b, g.c, g.d)
         elseif g.op == :gidneyAndDg
             meas_cnt += 1
             d = max(tw[g.a + 1], tw[g.b + 1])
             tw[g.a + 1] = d; tw[g.b + 1] = d
+            dm_td = max(tw_dyn[g.c + 1], ctd); tw_dyn[g.c + 1] = dm_td
+            dcz_td = max(tw_dyn[g.a + 1], tw_dyn[g.b + 1], dm_td)
+            tw_dyn[g.a + 1] = dcz_td; tw_dyn[g.b + 1] = dcz_td; ctd = dcz_td
+            # Logical depth (qubit-only)
+            d_log[g.c + 1] += 3
+            step_cx!(d_log, g.a, g.b)
+            # Parallel dynamic depth (x || cz, creg m[1] RAW+WAR)
+            d_par[g.c + 1] += 1
+            dm = max(d_par[g.c + 1], c_read) + 1
+            dx = dm + 1
+            dcz = max(d_par[g.a + 1], d_par[g.b + 1], dm) + 1
+            d_par[g.c + 1] = dx; d_par[g.a + 1] = dcz; d_par[g.b + 1] = dcz
+            c_read = max(dx, dcz)
+            # Qiskit serialized depth on creg m[1]
+            d_qk[g.c + 1] += 1
+            dm_q = max(d_qk[g.c + 1], c_qk) + 1
+            dx_q = dm_q + 1
+            d_qk[g.c + 1] = dx_q
+            dcz_q = max(d_qk[g.a + 1], d_qk[g.b + 1], dx_q) + 1
+            d_qk[g.a + 1] = dcz_q; d_qk[g.b + 1] = dcz_q; c_qk = dcz_q
         end
     end
     td_eff = t_cnt > 0 ? maximum(tw) : maximum(toffw)
+    if t_cnt > 0
+        @assert maximum(tw) == max(maximum(tw_dyn), ctd) "$fname: T-depth not invariant under creg coupling!"
+    end
+    got_dlog = maximum(d_log)
+    got_dpar = max(maximum(d_par), c_read)
+    got_dqk  = max(maximum(d_qk),  c_qk)
     @assert t_cnt == exp_t && td_eff == exp_td && toff_cnt == exp_toff && cnot_cnt == exp_cnot && meas_cnt == exp_meas
-    println("  [PASS $(n_pts)/$(n_pts) LEAN] $(rpad(fname, 38)) W=$(lpad(width,2)) T=$(lpad(t_cnt,2)) TD=$(td_eff) Toff=$(toff_cnt) CNOT=$(lpad(cnot_cnt,3)) Meas=$(meas_cnt)")
+    @assert got_dlog == exp_dlog && got_dpar == exp_dpar && got_dqk == exp_dqk "$fname: depth mismatch got=($got_dlog,$got_dpar,$got_dqk) exp=($exp_dlog,$exp_dpar,$exp_dqk)"
+    println("  [PASS $(n_pts)/$(n_pts) LEAN] $(rpad(fname, 38)) W=$(lpad(width,2)) T=$(lpad(t_cnt,2)) TD=$(td_eff) Toff=$(toff_cnt) CNOT=$(lpad(cnot_cnt,3)) Meas=$(meas_cnt) D=($(got_dlog)/$(got_dpar)/$(got_dqk))")
     flush(stdout)
 end
 
@@ -320,19 +392,19 @@ function main()
     s4_inv = invert_table(s4)
     s8_perm = [2, 7, 6, 1, 3, 0, 4, 5]
 
-    verify_qcircuit("KeccakChi5InplaceW5Nct.lean",        5, chi5,      true,  nothing, 5,  0,  7, 7, 0,   0)
-    verify_qcircuit("AsconSInplaceW5Nct.lean",            5, ascon,     true,  nothing, 5,  0,  7, 7, 6,   0)
-    verify_qcircuit("KeccakChi5GidneyC1TD1.lean",         5, chi5,      false, nothing, 20, 20, 1, 0, 65,  0)
-    verify_qcircuit("KeccakChi5GidneyC1W12TD3.lean",      5, chi5,      false, nothing, 12, 20, 3, 0, 55,  0)
-    verify_qcircuit("AsconSGidneyC1TD1.lean",             5, ascon,     false, nothing, 20, 20, 1, 0, 74,  0)
-    verify_qcircuit("AsconSGidneyC1W12TD3.lean",          5, ascon,     false, nothing, 12, 20, 3, 0, 64,  0)
-    verify_qcircuit("KeccakChi5InvGidneyC1TD2_8And.lean", 5, chi5_inv,  false, nothing, 24, 32, 2, 0, 176, 3)
-    verify_qcircuit("AsconSInvGidneyC1TD2_8And.lean",     5, ascon_inv, false, nothing, 24, 32, 2, 0, 185, 3)
-    verify_qcircuit("Skinny128S8InplaceW8Nct.lean",       8, s8,        true,  s8_perm, 8,  0,  4, 8, 0,   0)
-    verify_qcircuit("Skinny128S8InplaceW12GidneyTD4.lean",8, s8,        true,  s8_perm, 12, 32, 4, 0, 88,  8)
-    verify_qcircuit("Skinny128S8GidneyC1TD3_10And.lean",  8, s8,        false, nothing, 24, 40, 3, 0, 123, 2)
-    verify_qcircuit("Skinny64S4GidneyC1TD2.lean",         4, s4,        false, nothing, 11, 16, 2, 0, 48,  0)
-    verify_qcircuit("Skinny64S4InvGidneyC1TD2.lean",      4, s4_inv,    false, nothing, 12, 16, 2, 0, 56,  0)
+    verify_qcircuit("KeccakChi5InplaceW5Nct.lean",        5, chi5,      true,  nothing, 5,  0,  7, 7, 0,   0, 11, 11, 11)
+    verify_qcircuit("AsconSInplaceW5Nct.lean",            5, ascon,     true,  nothing, 5,  0,  7, 7, 6,   0, 14, 14, 14)
+    verify_qcircuit("KeccakChi5GidneyC1TD1.lean",         5, chi5,      false, nothing, 20, 20, 1, 0, 65,  0, 16, 16, 16)
+    verify_qcircuit("KeccakChi5GidneyC1W12TD3.lean",      5, chi5,      false, nothing, 12, 20, 3, 0, 55,  0, 37, 37, 37)
+    verify_qcircuit("AsconSGidneyC1TD1.lean",             5, ascon,     false, nothing, 20, 20, 1, 0, 74,  0, 20, 20, 20)
+    verify_qcircuit("AsconSGidneyC1W12TD3.lean",          5, ascon,     false, nothing, 12, 20, 3, 0, 64,  0, 39, 39, 39)
+    verify_qcircuit("KeccakChi5InvGidneyC1TD2_8And.lean", 5, chi5_inv,  false, nothing, 24, 32, 2, 0, 176, 3, 55, 59, 61)
+    verify_qcircuit("AsconSInvGidneyC1TD2_8And.lean",     5, ascon_inv, false, nothing, 24, 32, 2, 0, 185, 3, 59, 63, 65)
+    verify_qcircuit("Skinny128S8InplaceW8Nct.lean",       8, s8,        true,  s8_perm, 8,  0,  4, 8, 0,   0, 11, 11, 11)
+    verify_qcircuit("Skinny128S8InplaceW12GidneyTD4.lean",8, s8,        true,  s8_perm, 12, 32, 4, 0, 88,  8, 72, 81, 89)
+    verify_qcircuit("Skinny128S8GidneyC1TD3_10And.lean",  8, s8,        false, nothing, 24, 40, 3, 0, 123, 2, 48, 51, 53)
+    verify_qcircuit("Skinny64S4GidneyC1TD2.lean",         4, s4,        false, nothing, 11, 16, 2, 0, 48,  0, 30, 30, 30)
+    verify_qcircuit("Skinny64S4InvGidneyC1TD2.lean",      4, s4_inv,    false, nothing, 12, 16, 2, 0, 56,  0, 30, 30, 30)
 
     verify_ascon_linear_lean("AsconLinear320MinCnot.lean",  1065, 66, false)
     verify_ascon_linear_lean("AsconLinear320MinDepth.lean", 1163, 24, false)

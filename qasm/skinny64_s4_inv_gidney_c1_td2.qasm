@@ -7,7 +7,7 @@ include "qelib1.inc";
 // mapping: C1_out_of_place
 // width: 12
 // out_perm: identity
-// metrics: w=12 t=16 td=2 toff=0 toff_d=0 and=4 and_dg=0 cnot=56 x=12 meas=0 fd=30 td_x_w=24
+// metrics: w=12 t=16 td=2 toff=0 toff_d=0 and=4 and_dg=0 cnot=56 x=12 meas=0 fd=30 dyn_par=30 qiskit_d=30 td_x_w=24
 gate gidney_and_td1 a,b,t,aux { h t; cx t,aux; cx a,t; cx b,t; cx t,a; cx t,b; t aux; tdg a; tdg b; t t; cx t,a; cx t,b; cx b,t; cx a,t; cx t,aux; h t; s t; }
 qreg q[12];
 creg m[1];

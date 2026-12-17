@@ -14,8 +14,9 @@ Provides 100% end-to-end zero-gap formalization of reversible quantum circuits o
    `∀ x : BitVec n` theorems for `n ∈ {4, 5, 8}` (covering both out-of-place `C1` and true
    in-place unitary circuits!).
 4. Exact primitive Clifford+`T` resource accounting (`countX`, `countPrimitiveCNOT`, `countToffoli`,
-   `countAnd`, `countAndDg`, `gidneyTCount`, `tDepth`, `toffoliDepth`, `fullDepth`, `tdTimesW`)
-   matching the expanded 100% executable OpenQASM 2.0 circuits gate-for-gate.
+   `countAnd`, `countAndDg`, `gidneyTCount`, `tDepth`, `tDepthDynamic`, `toffoliDepth`,
+   `fullDepth`, `dynamicDepthParallel`, `qasmQiskitDepth`, `tdTimesW`) matching the expanded
+   100% executable OpenQASM 2.0 circuits gate-for-gate across all three DAG depth conventions.
 -/
 
 namespace NistQuantum
@@ -708,7 +709,11 @@ def QCircuit.toffoliDepth (c : QCircuit) : Nat :=
         ((dp.set a d).set b d).set t d) init
   btreeMax 5 fin
 
-/-- Exact primitive full circuit depth matching expanded OpenQASM 2.0 verbatim. -/
+/-- Exact primitive full circuit depth under the **qubit-only logical DAG convention**
+    (each `gidneyAnd` expands to its 17 primitive Clifford+`T` gates; `gidneyAndDg` increments
+    `t` by 3 and `(a, b)` by 1 without classical-register `creg m[1]` coupling).
+    See `dynamicDepthParallel` and `qasmQiskitDepth` for explicit dynamic-circuit classical-register
+    DAG depths matching OpenQASM 2.0 and Qiskit 2.x `QuantumCircuit.depth()`. -/
 def QCircuit.fullDepth (c : QCircuit) : Nat :=
   let stepCX (dp : BTree Nat) (u v : Nat) : BTree Nat :=
     strictNat (Nat.max (dp.get u) (dp.get v) + 1) fun d => (dp.set u d).set v d
@@ -741,10 +746,120 @@ def QCircuit.fullDepth (c : QCircuit) : Nat :=
       let d12 := stepCX d11 t aux
       step1 (step1 d12 t) t
     | .gidneyAndDg a b t =>
-      -- h t; measure t; if(m==1) x t; if(m==1) cz a,b;
+      -- h t; measure t; if(m==1) x t; if(m==1) cz a,b; (qubit-only logical depth)
       let d1 := step1 (step1 (step1 dp t) t) t
       stepCX d1 a b) init
   btreeMax 5 fin
+
+private def QProg.foldDepthPair (f : BTree Nat × Nat → QGate → BTree Nat × Nat)
+    (acc : BTree Nat × Nat) : QProg → BTree Nat × Nat
+  | .empty => acc
+  | .gate g => f acc g
+  | .seq a b =>
+    match a.foldDepthPair f acc with
+    | (.leaf v, c) => strictNat c fun c' => b.foldDepthPair f (.leaf v, c')
+    | (.node l r, c) => strictNat c fun c' => b.foldDepthPair f (.node l r, c')
+
+private def expandGidneyAndDepth (dp : BTree Nat) (a b t aux : Nat) : BTree Nat :=
+  let stepCX (d : BTree Nat) (u v : Nat) : BTree Nat :=
+    strictNat (Nat.max (d.get u) (d.get v) + 1) fun m => (d.set u m).set v m
+  let step1 (d : BTree Nat) (u : Nat) : BTree Nat :=
+    strictNat (d.get u + 1) fun m => d.set u m
+  let d1 := step1 dp t
+  let d2 := stepCX d1 t aux
+  let d3 := stepCX d2 a t
+  let d4 := stepCX d3 b t
+  let d5 := stepCX d4 t a
+  let d6 := stepCX d5 t b
+  let d7 := step1 (step1 (step1 (step1 d6 aux) a) b) t
+  let d8 := stepCX d7 t a
+  let d9 := stepCX d8 t b
+  let d10 := stepCX d9 b t
+  let d11 := stepCX d10 a t
+  let d12 := stepCX d11 t aux
+  step1 (step1 d12 t) t
+
+/-- Exact dynamic-circuit DAG depth with **parallel post-measurement classical fan-out**:
+    expands `gidneyAndDg a b t` into `h q[t]` → `measure q[t] -> m[0]` (respecting
+    anti-dependence on prior classical reads of `creg m[1]`) → `if (m == 1) x q[t]` and
+    `if (m == 1) cz q[a],q[b]` executed in parallel on disjoint qubits after the measurement. -/
+def QCircuit.dynamicDepthParallel (c : QCircuit) : Nat :=
+  let stepCX (dp : BTree Nat) (u v : Nat) : BTree Nat :=
+    strictNat (Nat.max (dp.get u) (dp.get v) + 1) fun d => (dp.set u d).set v d
+  let step1 (dp : BTree Nat) (u : Nat) : BTree Nat :=
+    strictNat (dp.get u + 1) fun d => dp.set u d
+  let init := (BTree.build 5 (fun _ => 0), 0)
+  let fin := c.prog.foldDepthPair (fun st g =>
+    let dp := st.1
+    let cRead := st.2
+    match g with
+    | .x t => (step1 dp t, cRead)
+    | .cnot a b => (stepCX dp a b, cRead)
+    | .toffoli a b t =>
+      strictNat (Nat.max (dp.get a) (Nat.max (dp.get b) (dp.get t)) + 1) fun d =>
+        (((dp.set a d).set b d).set t d, cRead)
+    | .gidneyAnd a b t aux => (expandGidneyAndDepth dp a b t aux, cRead)
+    | .gidneyAndDg a b t =>
+      let d1 := step1 dp t
+      strictNat (Nat.max (d1.get t) cRead + 1) fun dm =>
+        let d2 := d1.set t dm
+        strictNat (dm + 1) fun dx =>
+          strictNat (Nat.max (Nat.max (d2.get a) (d2.get b)) dm + 1) fun dcz =>
+            strictNat (Nat.max dx dcz) fun cRead' =>
+              (((d2.set t dx).set a dcz).set b dcz, cRead')) init
+  Nat.max (btreeMax 5 fin.1) fin.2
+
+/-- Exact OpenQASM 2.0 / Qiskit `QuantumCircuit.depth()` DAG depth: every instruction referencing
+    the shared classical register `creg m[1]` (`measure q[t] -> m[0]`, `if (m == 1) x q[t]`, and
+    `if (m == 1) cz q[a],q[b]`) serializes sequentially on `m[0]`. Matches Qiskit 2.6.3
+    `QuantumCircuit.depth()` identically on all 16 circuits. -/
+def QCircuit.qasmQiskitDepth (c : QCircuit) : Nat :=
+  let stepCX (dp : BTree Nat) (u v : Nat) : BTree Nat :=
+    strictNat (Nat.max (dp.get u) (dp.get v) + 1) fun d => (dp.set u d).set v d
+  let step1 (dp : BTree Nat) (u : Nat) : BTree Nat :=
+    strictNat (dp.get u + 1) fun d => dp.set u d
+  let init := (BTree.build 5 (fun _ => 0), 0)
+  let fin := c.prog.foldDepthPair (fun st g =>
+    let dp := st.1
+    let cDepth := st.2
+    match g with
+    | .x t => (step1 dp t, cDepth)
+    | .cnot a b => (stepCX dp a b, cDepth)
+    | .toffoli a b t =>
+      strictNat (Nat.max (dp.get a) (Nat.max (dp.get b) (dp.get t)) + 1) fun d =>
+        (((dp.set a d).set b d).set t d, cDepth)
+    | .gidneyAnd a b t aux => (expandGidneyAndDepth dp a b t aux, cDepth)
+    | .gidneyAndDg a b t =>
+      let d1 := step1 dp t
+      strictNat (Nat.max (d1.get t) cDepth + 1) fun dm =>
+        strictNat (dm + 1) fun dx =>
+          let d3 := d1.set t dx
+          strictNat (Nat.max (Nat.max (d3.get a) (d3.get b)) dx + 1) fun dcz =>
+            ((d3.set a dcz).set b dcz, dcz)) init
+  Nat.max (btreeMax 5 fin.1) fin.2
+
+/-- Dynamic-circuit $T$-depth propagating dependencies through the shared classical register
+    `creg m[1]` (`measure -> if (m == 1) x -> if (m == 1) cz`). Used to certify that $T$-depth
+    is strictly invariant across all three OpenQASM DAG depth conventions. -/
+def QCircuit.tDepthDynamic (c : QCircuit) : Nat :=
+  let init := (BTree.build 5 (fun _ => 0), 0)
+  let fin := c.prog.foldDepthPair (fun st g =>
+    let dp := st.1
+    let cTd := st.2
+    match g with
+    | .x _ => (dp, cTd)
+    | .cnot a b =>
+      strictNat (Nat.max (dp.get a) (dp.get b)) fun d => ((dp.set a d).set b d, cTd)
+    | .toffoli _ _ _ => (dp, cTd)
+    | .gidneyAnd a b t aux =>
+      strictNat (Nat.max (dp.get a) (Nat.max (dp.get b) (Nat.max (dp.get t) (dp.get aux))) + 1) fun d =>
+        ((((dp.set a d).set b d).set t d).set aux d, cTd)
+    | .gidneyAndDg a b t =>
+      strictNat (Nat.max (dp.get t) cTd) fun dm =>
+        let d2 := dp.set t dm
+        strictNat (Nat.max (Nat.max (d2.get a) (d2.get b)) dm) fun dcz =>
+          ((d2.set a dcz).set b dcz, dcz)) init
+  Nat.max (btreeMax 5 fin.1) fin.2
 
 /-! ### List-Based Depth Function for Width-Unbounded Algebraic Lower Bounds -/
 

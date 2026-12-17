@@ -7,7 +7,7 @@ include "qelib1.inc";
 // mapping: inplace_perm
 // width: 8
 // out_perm: 2,7,6,1,3,0,4,5
-// metrics: w=8 t=0 td=0 toff=8 toff_d=4 and=0 and_dg=0 cnot=0 x=32 meas=0 fd=11 td_x_w=32
+// metrics: w=8 t=0 td=0 toff=8 toff_d=4 and=0 and_dg=0 cnot=0 x=32 meas=0 fd=11 dyn_par=11 qiskit_d=11 td_x_w=32
 qreg q[8];
 x q[7];
 x q[6];

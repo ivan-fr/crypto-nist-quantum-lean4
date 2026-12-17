@@ -18,7 +18,11 @@
     "x_count": 13,
     "measure_count": 0,
     "full_depth": 14,
-    "td_times_w": 35
+    "td_times_w": 35,
+    "logical_depth": 14,
+    "dynamic_depth_parallel": 14,
+    "qasm_qiskit_depth": 14,
+    "t_depth_dynamic": 0
   },
   "gates": [
     [

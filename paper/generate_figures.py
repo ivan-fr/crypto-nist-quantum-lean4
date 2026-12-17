@@ -128,45 +128,52 @@ def make_fig1_ascon_linear():
 def make_fig2_masking_depth():
     cm = {c["name"]: c for c in json.loads((DATA / "classical_masking.json").read_text())["circuits"]}
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.2, 4.1), gridspec_kw={"width_ratios": [1.25, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.2, 4.15), gridspec_kw={"width_ratios": [1.3, 1.0]})
 
-    # Left panel: SKINNY-128 S_8 & S_8^-1 at model-minimal AD=3
+    # Left panel: SKINNY-128 S_8 & S_8^-1 vs verified primary CRYPTO 2016 specification (AD=4: 8 NOR, 8 XOR)
     cats = [
-        "Published\n$S_8 / S_8^{-1}$\n(AD=3)",
-        "Ours $S_8$\n{AND,XOR,\nNOT}",
-        "Ours $S_8^{-1}$\n{AND,XOR,\nNOT}",
-        "Ours $S_8$\n{AND,XOR,\nXNOR}",
-        "Ours $S_8^{-1}$\n{AND,XOR,\nXNOR}",
+        "CRYPTO 2016\nSpec $S_8$\n(AD=4)",
+        "Ours $S_8$\n{AND,XOR,\nNOT} (AD=3)",
+        "Ours $S_8^{-1}$\n{AND,XOR,\nNOT} (AD=3)",
+        "Ours $S_8$\n{AND,XOR,\nXNOR} (AD=3)",
+        "Ours $S_8^{-1}$\n{AND,XOR,\nXNOR} (AD=3)",
     ]
-    ands  = np.array([10, cm["skinny128_s8_ad3_not"]["and_count"],  cm["skinny128_s8_inv_ad3_not"]["and_count"],
-                          cm["skinny128_s8_ad3_xnor"]["and_count"], cm["skinny128_s8_inv_ad3_xnor"]["and_count"]])
-    xors  = np.array([31, cm["skinny128_s8_ad3_not"]["xor_count"],  cm["skinny128_s8_inv_ad3_not"]["xor_count"],
-                          cm["skinny128_s8_ad3_xnor"]["xor_count"], cm["skinny128_s8_inv_ad3_xnor"]["xor_count"]])
-    xnors = np.array([0,  cm["skinny128_s8_ad3_not"]["xnor_count"], cm["skinny128_s8_inv_ad3_not"]["xnor_count"],
-                          cm["skinny128_s8_ad3_xnor"]["xnor_count"],cm["skinny128_s8_inv_ad3_xnor"]["xnor_count"]])
-    nots  = np.array([4,  cm["skinny128_s8_ad3_not"]["not_count"],  cm["skinny128_s8_inv_ad3_not"]["not_count"],
-                          cm["skinny128_s8_ad3_xnor"]["not_count"], cm["skinny128_s8_inv_ad3_xnor"]["not_count"]])
-    tots  = ands + xors + xnors + nots
+    # Primary spec Beierle et al. CRYPTO 2016: 8 NOR (nonlinear) + 8 XOR = 16 gates at AD=4
+    nonlin = np.array([8,  cm["skinny128_s8_ad3_not"]["and_count"],  cm["skinny128_s8_inv_ad3_not"]["and_count"],
+                           cm["skinny128_s8_ad3_xnor"]["and_count"], cm["skinny128_s8_inv_ad3_xnor"]["and_count"]])
+    xors   = np.array([8,  cm["skinny128_s8_ad3_not"]["xor_count"],  cm["skinny128_s8_inv_ad3_not"]["xor_count"],
+                           cm["skinny128_s8_ad3_xnor"]["xor_count"], cm["skinny128_s8_inv_ad3_xnor"]["xor_count"]])
+    xnors  = np.array([0,  cm["skinny128_s8_ad3_not"]["xnor_count"], cm["skinny128_s8_inv_ad3_not"]["xnor_count"],
+                           cm["skinny128_s8_ad3_xnor"]["xnor_count"],cm["skinny128_s8_inv_ad3_xnor"]["xnor_count"]])
+    nots   = np.array([0,  cm["skinny128_s8_ad3_not"]["not_count"],  cm["skinny128_s8_inv_ad3_not"]["not_count"],
+                           cm["skinny128_s8_ad3_xnor"]["not_count"], cm["skinny128_s8_inv_ad3_xnor"]["not_count"]])
+    tots   = nonlin + xors + xnors + nots
 
     x = np.arange(len(cats))
     w = 0.56
-    ax1.bar(x, ands,  width=w, label="AND (nonlinear)", color=C_NAVY, edgecolor="black", lw=0.5)
-    ax1.bar(x, xors,  width=w, bottom=ands, label="XOR", color=C_TEAL, edgecolor="black", lw=0.5)
-    ax1.bar(x, xnors, width=w, bottom=ands+xors, label="XNOR", color=C_ORANGE, edgecolor="black", lw=0.5)
-    ax1.bar(x, nots,  width=w, bottom=ands+xors+xnors, label="NOT (1-share)", color=C_LIGHT, edgecolor="black", lw=0.5)
+    ax1.bar(x, nonlin, width=w, label="Nonlinear (NOR / AND)", color=C_NAVY, edgecolor="black", lw=0.5)
+    ax1.bar(x, xors,   width=w, bottom=nonlin, label="XOR", color=C_TEAL, edgecolor="black", lw=0.5)
+    ax1.bar(x, xnors,  width=w, bottom=nonlin+xors, label="XNOR", color=C_ORANGE, edgecolor="black", lw=0.5)
+    ax1.bar(x, nots,   width=w, bottom=nonlin+xors+xnors, label="NOT (1-share)", color=C_LIGHT, edgecolor="black", lw=0.5)
 
-    deltas = ["45\n(baseline)", "31\n(-31.1%)", "30\n(-33.3%)", "37\n(-17.8%)", "37\n(-17.8%)"]
-    for i, (t, dl) in enumerate(zip(tots, deltas)):
-        ax1.text(x[i], t + 1.0, dl, ha="center", va="bottom", fontsize=7.8,
+    annots = [
+        "16 gates\n(AD=4, 8 NOR)",
+        "31 gates\n(AD=3, +2 AND)",
+        "30 gates\n(AD=3, +2 AND)",
+        "37 gates\n(AD=3, 0 NOT)",
+        "37 gates\n(AD=3, 0 NOT)",
+    ]
+    for i, (t, dl) in enumerate(zip(tots, annots)):
+        ax1.text(x[i], t + 0.9, dl, ha="center", va="bottom", fontsize=6.7,
                  fontweight="bold" if i > 0 else "normal",
                  color=C_NAVY if i > 0 else "#495057")
 
     ax1.set_xticks(x)
-    ax1.set_xticklabels(cats, fontsize=7.8)
-    ax1.set_ylim(0, 56)
-    ax1.set_ylabel("Gate Count at Model-Minimal AD = 3")
-    ax1.set_title(r"(a) SKINNY-128 $S_8, S_8^{-1}$ Algebraic Depth Collapse (AD=3)")
-    ax1.legend(loc="upper right", ncol=2, frameon=True, framealpha=0.92, fontsize=7.5)
+    ax1.set_xticklabels(cats, fontsize=7.4)
+    ax1.set_ylim(0, 50)
+    ax1.set_ylabel("Gate Count Breakdown")
+    ax1.set_title(r"(a) SKINNY-128 $S_8, S_8^{-1}$: AD $= 4 \to 3$ ($-25\%$ Depth)")
+    ax1.legend(loc="upper left", ncol=2, frameon=True, framealpha=0.92, fontsize=7.3)
     ax1.grid(True, axis="y", linestyle="--", alpha=0.3)
 
     # Right panel: Model-minimal AD=2 AND-count comparison (Keccak chi_5^-1, ASCON S^-1, SKINNY-64 S_4 / S_4^-1)
@@ -179,8 +186,8 @@ def make_fig2_masking_depth():
                 cm["skinny64_s4_inv_ad2_4and"]["and_count"]]
     x2 = np.arange(len(prims))
     w2 = 0.36
-    b_ref = ax2.bar(x2 - w2/2 - 0.02, base_and, width=w2, label="Std. Cyclic / AD=4 Ref. ANDs", color=C_GRAY, edgecolor="black", lw=0.5)
-    b_our = ax2.bar(x2 + w2/2 + 0.02, ours_and, width=w2, label="Ours (Certified Model-Min AD=2)", color=C_RED, edgecolor="black", lw=0.5)
+    b_ref = ax2.bar(x2 - w2/2 - 0.02, base_and, width=w2, label="Std. Cyclic / CRYPTO'16 Spec", color=C_GRAY, edgecolor="black", lw=0.5)
+    b_our = ax2.bar(x2 + w2/2 + 0.02, ours_and, width=w2, label="Ours (Lean-Certified AD=2)", color=C_RED, edgecolor="black", lw=0.5)
 
     for i, bar in enumerate(b_ref):
         h = bar.get_height()
@@ -192,11 +199,11 @@ def make_fig2_masking_depth():
         ax2.text(bar.get_x() + bar.get_width()/2, h + 0.22, f"{int(h)}\n({note})", ha="center", va="bottom", fontsize=7.0, fontweight="bold", color=C_RED)
 
     ax2.set_xticks(x2)
-    ax2.set_xticklabels(prims, fontsize=7.8)
+    ax2.set_xticklabels(prims, fontsize=7.6)
     ax2.set_ylim(0, 13.0)
-    ax2.set_ylabel("Multiplicative (AND) Gate Count")
-    ax2.set_title("(b) Model-Minimal AD = 2 AND Collapse (*Proved Opt.)")
-    ax2.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=7.5)
+    ax2.set_ylabel("Nonlinear (AND / NOR) Gate Count")
+    ax2.set_title("(b) Model-Minimal AD = 2 Nonlinear Collapse (*Exh. Opt.)")
+    ax2.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=7.3)
     ax2.grid(True, axis="y", linestyle="--", alpha=0.3)
 
     fig.tight_layout()

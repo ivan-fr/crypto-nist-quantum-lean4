@@ -11,15 +11,17 @@ Verifies:
      plus exact Mobius ANF algebraic degrees for all 8 S-boxes.
   3. 3-WAY BIT-FOR-BIT CROSS-FORMAT EQUIVALENCE:
      data/*.json  ===  NistQuantum/Records/*.lean  ===  qasm/*.qasm (all 16 quantum circuits)
-     AND data/classical_masking.json  ===  NistQuantum/ClassicalMasking.lean (all 8 classical masking circuits).
+     AND data/classical_masking.json  ===  NistQuantum/ClassicalMasking.lean (all 8 classical low-AD circuits).
   4. Dynamic zero-float OpenQASM 2.0 execution in exact cyclotomic ring Z[omega][1/2]:
      - Rejects any stubbed `gate gidney_and_dg`, requires `creg m[1];` on every Gidney file,
      - Executes EVERY parsed `gate gidney_and_td1` Clifford+T body & inline 4-statement measurement
        uncomputation block (`h / measure / if (m == 1) x / if (m == 1) cz`) on exhaustive 2^n basis
        states AND entangled superpositions with relative phases (1, omega, i, -1)/2, checking exact
        Born-rule P(m=0) = P(m=1) = 1/2!
+     - Cross-verifies ALL THREE OpenQASM DAG depth conventions (`logical_depth`, `dynamic_depth_parallel`,
+       `qasm_qiskit_depth`) and strict `t_depth` invariance across all three conventions!
   5. Exact 320x320 GF(2) matrix & depth verification for all 3 ASCON linear layer profiles,
-     and exhaustive verification of all 8 classical low-AD masking circuits.
+     and exhaustive verification of all 8 classical low-AND-depth Boolean circuits.
 """
 
 import hashlib
@@ -345,44 +347,96 @@ def parse_qasm_both(path: pathlib.Path):
     if uses_gidney:
         assert has_creg_m1, f"Gidney file {path} missing creg m[1];"
 
-    # Exact metrics from primitive expansion
+    # Exact metrics from primitive expansion across ALL THREE DAG depth conventions
     t_count = cnot_count = x_count = meas_count = 0
     tw = [0] * width
+    tw_dyn = [0] * width
+    ctd = 0
     fw = [0] * width
+    fw_qk = [0] * width
+    cd_qk = 0
     for kind, args, extra in prim_ops:
         if kind in ("t", "tdg"):
-            t_count += 1; tw[args[0]] += 1; fw[args[0]] += 1
+            t_count += 1; tw[args[0]] += 1; tw_dyn[args[0]] += 1
+            fw[args[0]] += 1; fw_qk[args[0]] += 1
         elif kind == "x":
-            x_count += 1; fw[args[0]] += 1
+            x_count += 1; fw[args[0]] += 1; fw_qk[args[0]] += 1
         elif kind in ("h", "s", "sdg", "z"):
-            fw[args[0]] += 1
+            fw[args[0]] += 1; fw_qk[args[0]] += 1
         elif kind in ("cx", "cz"):
             if kind == "cx": cnot_count += 1
             td = max(tw[args[0]], tw[args[1]]); tw[args[0]] = tw[args[1]] = td
+            td2 = max(tw_dyn[args[0]], tw_dyn[args[1]]); tw_dyn[args[0]] = tw_dyn[args[1]] = td2
             fd = max(fw[args[0]], fw[args[1]]) + 1; fw[args[0]] = fw[args[1]] = fd
+            fq = max(fw_qk[args[0]], fw_qk[args[1]]) + 1; fw_qk[args[0]] = fw_qk[args[1]] = fq
         elif kind == "ccx":
             fd = max(fw[a] for a in args) + 1
             for a in args: fw[a] = fd
+            fq = max(fw_qk[a] for a in args) + 1
+            for a in args: fw_qk[a] = fq
         elif kind == "measure":
             meas_count += 1; fw[args[0]] += 1
+            fq = max(fw_qk[args[0]], cd_qk) + 1; fw_qk[args[0]] = cd_qk = fq
+            td2 = max(tw_dyn[args[0]], ctd); tw_dyn[args[0]] = ctd = td2
         elif kind == "if1":
             _, iop = extra
             if iop == "cz":
                 td = max(tw[args[0]], tw[args[1]]); tw[args[0]] = tw[args[1]] = td
+                td2 = max(tw_dyn[args[0]], tw_dyn[args[1]], ctd); tw_dyn[args[0]] = tw_dyn[args[1]] = ctd = td2
                 fd = max(fw[args[0]], fw[args[1]]) + 1; fw[args[0]] = fw[args[1]] = fd
+                fq = max(fw_qk[args[0]], fw_qk[args[1]], cd_qk) + 1; fw_qk[args[0]] = fw_qk[args[1]] = cd_qk = fq
             else:
                 fw[args[0]] += 1
+                fq = max(fw_qk[args[0]], cd_qk) + 1; fw_qk[args[0]] = cd_qk = fq
+                td2 = max(tw_dyn[args[0]], ctd); tw_dyn[args[0]] = ctd = td2
+
+    # Parallel post-measurement dynamic DAG depth (if(m==1) x || if(m==1) cz, creg m[1] RAW+WAR)
+    fw_par = [0] * width
+    c_read = 0
+    pi = 0
+    while pi < len(prim_ops):
+        kind, args, extra = prim_ops[pi]
+        if kind == "h" and pi + 3 < len(prim_ops) and prim_ops[pi + 1][0] == "measure":
+            qt = args[0]
+            qa, qb = prim_ops[pi + 3][1]
+            fw_par[qt] += 1
+            dm = max(fw_par[qt], c_read) + 1
+            fw_par[qt] = dm
+            dx = dm + 1
+            dcz = max(fw_par[qa], fw_par[qb], dm) + 1
+            fw_par[qt] = dx
+            fw_par[qa] = fw_par[qb] = dcz
+            c_read = max(dx, dcz)
+            pi += 4
+            continue
+        if kind in ("t", "tdg", "x", "h", "s", "sdg", "z"):
+            fw_par[args[0]] += 1
+        elif kind in ("cx", "cz"):
+            d = max(fw_par[args[0]], fw_par[args[1]]) + 1
+            fw_par[args[0]] = fw_par[args[1]] = d
+        elif kind == "ccx":
+            d = max(fw_par[a] for a in args) + 1
+            for a in args: fw_par[a] = d
+        pi += 1
+
+    td_val = max(tw) if tw else 0
+    td_dyn_val = max(max(tw_dyn), ctd) if tw_dyn else 0
+    assert td_val == td_dyn_val, f"{path}: T-depth not invariant under creg coupling ({td_val} vs {td_dyn_val})"
 
     metrics = {
         "width": width,
         "t_count": t_count,
-        "t_depth": max(tw) if tw else 0,
+        "t_depth": td_val,
+        "t_depth_dynamic": td_dyn_val,
         "toffoli_count": toff_count,
         "toffoli_depth": max(toff_wire) if toff_wire else 0,
         "cnot_count": cnot_count,
         "x_count": x_count,
         "measure_count": meas_count,
         "full_depth": max(fw) if fw else 0,
+        "logical_depth": max(fw) if fw else 0,
+        "dynamic_depth_parallel": max(max(fw_par), c_read) if fw_par else 0,
+        "qasm_qiskit_depth": max(max(fw_qk), cd_qk) if fw_qk else 0,
     }
     return width, prim_ops, hl_gates, metrics
 
@@ -548,9 +602,10 @@ def main():
         l_gates = parse_lean_sbox_gates(LEAN_RECS_DIR / lean_file)
         assert j["width"] == q_w, f"{stem}: width mismatch"
         assert j["gates"] == q_gates == l_gates, f"{stem}: 3-WAY SYNC MISMATCH (.json vs .qasm vs .lean)"
-        for k in ("width", "t_count", "t_depth", "toffoli_count", "toffoli_depth",
-                  "cnot_count", "x_count", "measure_count", "full_depth"):
-            assert q_m[k] == j["metrics"][k], f"{stem}: metric {k} mismatch"
+        for k in ("width", "t_count", "t_depth", "t_depth_dynamic", "toffoli_count", "toffoli_depth",
+                  "cnot_count", "x_count", "measure_count", "full_depth", "logical_depth",
+                  "dynamic_depth_parallel", "qasm_qiskit_depth"):
+            assert q_m[k] == j["metrics"][k], f"{stem}: metric {k} mismatch ({q_m[k]} vs {j['metrics'][k]})"
 
         n_in = j["n_bits"]
         tbl = prim_tables[j["primitive"]]
@@ -584,7 +639,7 @@ def main():
         exp_sup = {expected_basis(x): ph for x, ph in zip(xs, phs)}
         for mb in ([0, 1] if q_m["measure_count"] > 0 else [0]):
             assert exec_ops_dyc(prim_ops, init_sup, [mb] * q_m["measure_count"]) == exp_sup
-        print(f"  [PASS 3-WAY + Z[w][1/2]] {stem:<36} W={q_w:<2} T={q_m['t_count']:<2} TD={q_m['t_depth']} Toff={q_m['toffoli_count']} CNOT={q_m['cnot_count']:<3} Meas={q_m['measure_count']}")
+        print(f"  [PASS 3-WAY + Z[w][1/2]] {stem:<36} W={q_w:<2} T={q_m['t_count']:<2} TD={q_m['t_depth']} Toff={q_m['toffoli_count']} CNOT={q_m['cnot_count']:<3} Meas={q_m['measure_count']} D=({q_m['logical_depth']}/{q_m['dynamic_depth_parallel']}/{q_m['qasm_qiskit_depth']})")
 
     # 4. Verify all 3 x 320-qubit ASCON linear layers (3-way sync + exact 320x320 GF(2))
     for stem, lean_file in LIN_SYNC:
@@ -621,7 +676,7 @@ def main():
                 assert rows[base + perm[i]] == exp
         print(f"  [PASS 3-WAY + 320x320]  {stem:<36} CNOT={j['total_cnot']:<4} Depth={j['max_depth']:<2} StrictId={j['strict_identity_perm']}")
 
-    # 5. Verify all 8 classical low-AD masking circuits (JSON === Lean + exhaustive functional + metrics)
+    # 5. Verify all 8 classical low-AND-depth Boolean circuits (JSON === Lean + exhaustive functional + metrics)
     cm = json.loads((DATA_DIR / "classical_masking.json").read_text(encoding="utf-8"))["circuits"]
     lean_cm_txt = LEAN_CLASSICAL.read_text(encoding="utf-8")
     sync_dict = dict(CLASSICAL_SYNC)

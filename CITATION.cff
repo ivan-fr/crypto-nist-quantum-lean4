@@ -1,7 +1,7 @@
 cff-version: 1.2.0
-message: "If you use these formally verified quantum circuits, low-AD masking circuits, or Lean 4 proofs, please cite this work."
+message: "If you use these formally verified quantum circuits, low-AND-depth Boolean circuits, or Lean 4 proofs, please cite this work."
 title: "Formally Verified Quantum and Low-AND-Depth Circuits for NIST SP 800-232 ASCON, NIST FIPS 202 Keccak, and SKINNY in Pure-Kernel Lean 4"
-version: "1.0.0"
+version: "1.1.0"
 type: software
 authors:
   - family-names: "Bešević"
@@ -23,7 +23,7 @@ keywords:
   - in-place CNOT synthesis
   - Gidney AND gate
   - T-depth
-  - Boolean masking
+  - low-AND-depth Boolean circuits
   - Lean 4
   - formal verification
   - algebraic degree lower bounds

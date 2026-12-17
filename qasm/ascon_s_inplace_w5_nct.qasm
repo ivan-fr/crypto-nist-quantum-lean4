@@ -7,7 +7,7 @@ include "qelib1.inc";
 // mapping: inplace_identity
 // width: 5
 // out_perm: identity
-// metrics: w=5 t=0 td=0 toff=7 toff_d=7 and=0 and_dg=0 cnot=6 x=13 meas=0 fd=14 td_x_w=35
+// metrics: w=5 t=0 td=0 toff=7 toff_d=7 and=0 and_dg=0 cnot=6 x=13 meas=0 fd=14 dyn_par=14 qiskit_d=14 td_x_w=35
 qreg q[5];
 cx q[0],q[4];
 cx q[1],q[0];
